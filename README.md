@@ -28,6 +28,7 @@
 | `LOGIN_EMAIL` | 로그인 허용 메일을 받을 주소 (Email Routing 대상 주소로 인증해 둔 것) |
 | `KEY_DANGGU` | 오늘도 당구 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_CRANE` | 천 마리 학 저장소의 `STATS_KEY`와 같은 값 |
+| `KEY_MEMO` | 한지붕 저장소(ohsangplay/onehouse)의 `MEMO_STATS_KEY`와 같은 값 |
 
 ## 메일 보내기 준비 (Cloudflare)
 
