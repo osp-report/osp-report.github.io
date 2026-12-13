@@ -45,6 +45,11 @@ service = "ohsangplay-site-api"
 binding = "APP_DANGGU"
 service = "danggu-api"
 
+# 천 마리 학 (thousand-paper-cranes 저장소 worker/)
+[[services]]
+binding = "APP_CRANE"
+service = "crane-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"

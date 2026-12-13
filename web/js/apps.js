@@ -60,6 +60,64 @@
           } },
       ],
     },
+    {
+      id: 'crane', name: '천 마리 학', icon: '🕊️', stats: true,
+      labels: { start: '접기 시작', end: '학 완성', perOpen: '실행당 완성' },
+      filters: [{ id: 'mode', all: '모든 접기', options: [['guided', '안내 모드'], ['fast', '빠른 접기']],
+        match: (c, v) => c.mode === v || !['game_start', 'game_end', 'fold_quit', 'fold_help', 'spin'].includes(c.ev) }],
+      tiles: (R, h) => {
+        const s = h.sum(R, 'game_start'), q = h.sum(R, 'fold_quit');
+        return [[h.fmt(h.sum(R, 'reward_done')), '보상형 끝까지 봄'], [s ? h.pct(q, s) : '–', '접다가 그만둠'], [h.fmt(h.sum(R, 'wish_done')), '천 마리 완성']];
+      },
+      daily: [['보상형 봄', (by, d) => by('reward_done', d)], ['색종이 받음', (by, d) => by('paper_grant', d)], ['그만둠', (by, d) => by('fold_quit', d)]],
+      sections: [
+        { title: '다시 오는 비율', sub: '처음 켠 날별',
+          note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지. 기록을 넣은 첫날은 기존 사용자도 섞여 있어요.',
+          render: (R, h, data) => {
+            const rows = (data && data.retention) || [];
+            if (!rows.length) return '<p class="note">아직 기록이 없어요.</p>';
+            const p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
+            return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
+          } },
+        { title: '보상형 광고', sub: '버튼부터 보상까지', note: '버튼 보임은 기기마다 하루 한 번만 세요.',
+          render: (R, h) => h.bars([
+            { label: '버튼 보임', n: h.sum(R, 'reward_offer') },
+            { label: '누름', n: h.sum(R, 'reward_click') },
+            { label: '준비 안 됨', n: h.sum(R, 'reward_notready'), cls: 'bad' },
+            { label: '끝까지 봄', n: h.sum(R, 'reward_done'), cls: 'good' },
+            { label: '중간에 닫음', n: h.sum(R, 'reward_skip') },
+          ], h.sum(R, 'reward_offer')) },
+        { title: '켰을 때 남은 색종이', sub: '실행 대비', note: '많이 쌓여 있으면 광고로 더 받을 이유가 적어요.',
+          render: (R, h) => h.bars([['0', '0장'], ['1-5', '1~5장'], ['6-10', '6~10장'], ['11-20', '11~20장'], ['21+', '21장 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'stock', k) })), h.sum(R, 'stock')) },
+        { title: '접다가 그만둔 단계', sub: '끝낸 단계 수', note: '안내 모드는 11단계, 빠른 접기는 묶어서 7번 끌어요. 숫자는 그만두기 전에 끝낸 단계(0~10).',
+          render: (R, h) => h.bars(Array.from({ length: 11 }, (_, i) => ({ label: `${i}단계`, n: h.sum(R, 'fold_quit', String(i)) })), h.sum(R, 'fold_quit')) },
+        { title: '학 하나 접는 데 걸린 시간',
+          render: (R, h) => h.bars([['lt30s', '30초 미만'], ['30-60s', '30초~1분'], ['1-2m', '1~2분'], ['2-5m', '2~5분'], ['5m+', '5분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'game_end', k) })), h.sum(R, 'game_end')) },
+        { title: '한 번에 접은 학', sub: '화면을 벗어날 때까지', note: '오늘 받은 5장을 한 번에 다 접는지 보기.',
+          render: (R, h) => h.bars(Array.from({ length: 11 }, (_, i) => ({ label: i === 10 ? '10마리 이상' : `${i}마리`, n: h.sum(R, 'session', String(i)), cls: i === 0 ? 'bad' : '' })), h.sum(R, 'session')) },
+        { title: '몇 번째 학을 접나', sub: '접기 시작 기준', note: '처음 3마리는 안내 모드예요.',
+          render: (R, h) => h.bars([['1', '1번째'], ['2', '2번째'], ['3', '3번째'], ['4-10', '4~10'], ['11-30', '11~30'], ['31-100', '31~100'], ['101-300', '101~300'], ['301+', '301 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'game_start', k) })), h.sum(R, 'game_start')) },
+        { title: '기타 행동',
+          render: (R, h) => h.bars([
+            { label: '소원 적기 (처음)', n: h.sum(R, 'wish_set', 'first') },
+            { label: '소원 적기 (새 소원)', n: h.sum(R, 'wish_set', 'again') },
+            { label: '완성한 학 돌려 봄', n: h.sum(R, 'spin') },
+            { label: '빠른 접기에서 안내 켬', n: h.sum(R, 'fold_help') },
+            { label: '소원 보관함 열기', n: h.sum(R, 'archive_open') },
+          ]) },
+        { title: '기기 상태', sub: '하루 한 번',
+          note: '추적 허용·알림은 iOS만. 추적 허용이 많을수록 광고 단가가 높아요.',
+          render: (R, h) => h.bars([
+            { label: '추적 허용', n: h.sum(R, 'st_att', 'authorized'), cls: 'good' },
+            { label: '추적 거부', n: h.sum(R, 'st_att', 'denied') },
+            { label: '알림 켬', n: h.sum(R, 'st_notif', 'on'), cls: 'good' },
+            { label: '알림 끔', n: h.sum(R, 'st_notif', 'off') },
+            { label: '위젯 없음', n: h.sum(R, 'st_widget', '0') },
+            { label: '위젯 있음', n: h.sum(R, 'st_widget', '1') + h.sum(R, 'st_widget', '2') + h.sum(R, 'st_widget', '3+'), cls: 'good' },
+            { label: '다크 모드', n: h.sum(R, 'st_theme', 'dark') },
+          ]) },
+      ],
+    },
     // 분석을 넣으면 stats: true로 바꾸고 서버(worker/src/apps.ts, wrangler.toml)에도 추가해요.
     { id: 'yahchoo', name: '오늘도 야추', icon: '🎲' },
     { id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾' },
@@ -67,7 +125,6 @@
     { id: 'golf', name: '오늘부터 골퍼', icon: '⛳' },
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
     { id: 'handon', name: '하루 한돈', icon: '🪙' },
-    { id: 'crane', name: '천 마리 학', icon: '🕊️' },
     { id: 'onehouse', name: '한지붕 가계부', icon: '🏠' },
     { id: 'memo', name: '한지붕 메모', icon: '📝' },
     { id: 'exrate', name: '환율 기록', icon: '💱' },

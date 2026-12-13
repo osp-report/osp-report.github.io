@@ -213,7 +213,7 @@
         ${data.backup ? `<div class="card notice"><b>백업 기록을 보여 주고 있어요.</b> <span class="note">${esc(data.reason || '앱 서버에 연결하지 못했어요')} · 마지막 백업 ${timeText(data.savedAt)}</span></div>` : ''}
         <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>
         <div class="card" style="margin-top:12px"><h2>날짜별 기기 수 <small>그날 한 번 이상 켠 기기</small></h2><div class="chart" id="devChart"></div></div>
-        ${a.sections && a.sections.length ? `<div class="grid" style="margin-top:12px">${a.sections.map(s => `<section class="card"><h2>${esc(s.title)}${s.sub ? ` <small>${esc(s.sub)}</small>` : ''}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${s.render(R, H)}</section>`).join('')}</div>` : ''}
+        ${a.sections && a.sections.length ? `<div class="grid" style="margin-top:12px">${a.sections.map(s => `<section class="card"><h2>${esc(s.title)}${s.sub ? ` <small>${esc(s.sub)}</small>` : ''}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${s.render(R, H, data)}</section>`).join('')}</div>` : ''}
         <section class="card" style="margin-top:12px"><h2>날짜별</h2><div class="tw"><table>
           <tr><th>날짜</th><th>기기</th><th>실행</th><th>${esc(L.start)}</th><th>${esc(L.end)}</th><th>실행당</th>${extra.map(([l]) => `<th>${esc(l)}</th>`).join('')}</tr>
           ${days.slice().reverse().map(d => { const o = by('open', d), e = by('game_end', d); return `<tr><td>${dayLabel(d)}</td><td>${fmt(devBy(d))}</td><td>${fmt(o)}</td><td>${fmt(by('game_start', d))}</td><td>${fmt(e)}</td><td>${o ? (e / o).toFixed(2) : '–'}</td>${extra.map(([, f]) => `<td>${fmt(f(by, d))}</td>`).join('')}</tr>`; }).join('')}
