@@ -118,6 +118,61 @@
           ]) },
       ],
     },
+    {
+      // 한지붕 메모: 앱이 따로 보내는 기록 없이 서버에 있는 날짜로 센다 (onehouse 저장소 server/src/routes/stats.ts)
+      // 실행(open) = 그날 쓴 기기 수 (기기당 하루 1번). plat: ios·android(알림 허용한 기기) / app(모름) / web
+      id: 'memo', name: '한지붕 메모', icon: '📝', stats: true,
+      labels: { start: '새 메모', end: '메모 고침', perOpen: '사용자당 고침' },
+      tiles: (R, h) => [[h.fmt(h.sum(R, 'nb_new')), '새 메모집'], [h.fmt(h.sum(R, 'user_new')), '새 사용자'], [h.fmt(h.sum(R, 'join_ok')), '참여 승인']],
+      daily: [['새 메모집', (by, d) => by('nb_new', d)], ['새 사용자', (by, d) => by('user_new', d)], ['참여 요청', (by, d) => by('join_req', d)]],
+      sections: [
+        { title: '지금 숫자', sub: '전체 누적',
+          note: '사용자 = 메모집에 들어가 있는 기기(앱·웹 브라우저 각각). 최근 7일·30일 사용자는 기록을 넣은 날부터 셉니다.',
+          render: (R, h, data) => {
+            const t = (data && data.totals) || null;
+            if (!t) return '<div class="empty">백업 기록에는 지금 숫자가 없어요</div>';
+            const rows = [['메모집', t.notebooks], ['사용자', t.users], ['멤버 (메모집별)', t.members], ['참여 대기', t.pending], ['메모', t.memos], ['그중 체크리스트', t.checklists], ['체크 항목', t.items], ['손글씨 선', t.strokes], ['휴지통', t.trashed], ['최근 7일 사용자', t.active7], ['최근 30일 사용자', t.active30], ['그중 웹 (30일)', t.web30]];
+            return `<div class="tw"><table>${rows.map(([l, v]) => `<tr><td>${l}</td><td style="text-align:right"><b>${h.fmt(v || 0)}</b></td></tr>`).join('')}</table></div><p class="note">${t.active_since ? `사용자 기록 시작 ${t.active_since} · ` : ''}${t.at ? `${new Date(t.at).toLocaleString('ko-KR')} 기준` : ''}</p>`;
+          } },
+        { title: '메모집 인원', sub: '승인된 멤버 수', note: '2명 이상이면 실제로 같이 쓰는 메모집이에요.',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.by_members) || {};
+            const items = [['1', '혼자'], ['2', '2명'], ['3', '3명'], ['4', '4명'], ['5+', '5명 이상']].map(([k, label]) => ({ label, n: m[k] || 0, cls: k === '1' ? '' : 'good' }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '메모집별 메모 수', sub: '휴지통 제외',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.by_memos) || {};
+            const items = [['0', '0개', 'bad'], ['1-5', '1~5개'], ['6-20', '6~20개'], ['21-50', '21~50개'], ['51+', '51개 이상', 'good']].map(([k, label, cls]) => ({ label, n: m[k] || 0, cls }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '한 사람이 쓰는 메모집 수',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.notebooks_per_user) || {};
+            const items = [['1', '1개'], ['2', '2개'], ['3', '3개'], ['4+', '4개 이상']].map(([k, label]) => ({ label, n: m[k] || 0 }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '어디서 쓰나', sub: '날짜별 쓴 기기 합',
+          note: '앱은 알림을 허용한 기기만 iOS·안드로이드로 나뉘고, 나머지는 "앱(모름)"이에요.',
+          render: (R, h, data) => {
+            const all = ((data && data.counts) || []).filter(c => c.ev === 'open' && R.some(r => r.day === c.day));
+            const by = p => all.filter(c => c.plat === p).reduce((s, c) => s + c.n, 0);
+            const items = [['ios', 'iOS'], ['android', '안드로이드'], ['app', '앱(모름)'], ['web', '웹']].map(([p, label]) => ({ label, n: by(p) }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '새 메모 종류',
+          render: (R, h) => h.bars([{ label: '글 메모', n: h.sum(R, 'game_start', 'text') }, { label: '체크리스트', n: h.sum(R, 'game_start', 'checklist') }], h.sum(R, 'game_start')) },
+        { title: '같이 쓰기와 그 밖의 행동',
+          render: (R, h) => h.bars([
+            { label: '새 메모집', n: h.sum(R, 'nb_new') },
+            { label: '참여 요청', n: h.sum(R, 'join_req') },
+            { label: '참여 승인', n: h.sum(R, 'join_ok'), cls: 'good' },
+            { label: '체크 항목 추가', n: h.sum(R, 'item_new') },
+            { label: '손글씨 선', n: h.sum(R, 'stroke') },
+            { label: '휴지통으로', n: h.sum(R, 'memo_del') },
+          ]) },
+      ],
+    },
     // 분석을 넣으면 stats: true로 바꾸고 서버(worker/src/apps.ts, wrangler.toml)에도 추가해요.
     { id: 'yahchoo', name: '오늘도 야추', icon: '🎲' },
     { id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾' },
@@ -126,7 +181,6 @@
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
     { id: 'handon', name: '하루 한돈', icon: '🪙' },
     { id: 'onehouse', name: '한지붕 가계부', icon: '🏠' },
-    { id: 'memo', name: '한지붕 메모', icon: '📝' },
     { id: 'exrate', name: '환율 기록', icon: '💱' },
     { id: 'foldable', name: '펼쳐 뽑기', icon: '📱' },
     { id: 'folderphone', name: '마법의 폴더폰', icon: '🔮' },

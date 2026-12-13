@@ -52,6 +52,7 @@ jobs:
       # 앱별 기록 비밀번호 (각 앱 저장소의 STATS_KEY와 같은 값). 앱을 늘리면 여기와 아래 목록에 추가.
       KEY_DANGGU: ${{ secrets.KEY_DANGGU }}
       KEY_CRANE: ${{ secrets.KEY_CRANE }}
+      KEY_MEMO: ${{ secrets.KEY_MEMO }}
       # 로그인 허용 메일을 받을 주소 (Cloudflare Email Routing에서 인증한 주소)
       LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
     steps:
@@ -65,7 +66,7 @@ jobs:
       - run: npx wrangler deploy
       - name: Set secrets
         run: |
-          for name in REPORT_KEY KEY_DANGGU KEY_CRANE LOGIN_EMAIL; do
+          for name in REPORT_KEY KEY_DANGGU KEY_CRANE KEY_MEMO LOGIN_EMAIL; do
             val="${!name}"
             if [ -n "$val" ]; then printf '%s' "$val" | npx wrangler secret put "$name"; else echo "::warning::$name Secret이 없어요"; fi
           done

@@ -14,6 +14,7 @@ export interface AppDef {
 export const APPS: AppDef[] = [
   { id: 'danggu', binding: 'APP_DANGGU', key: 'KEY_DANGGU' },
   { id: 'crane', binding: 'APP_CRANE', key: 'KEY_CRANE' },
+  { id: 'memo', binding: 'APP_MEMO', key: 'KEY_MEMO' },
 ];
 
 export const findApp = (id: string): AppDef | undefined => APPS.find((a) => a.id === id);

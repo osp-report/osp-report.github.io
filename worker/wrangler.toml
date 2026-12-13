@@ -50,6 +50,11 @@ service = "danggu-api"
 binding = "APP_CRANE"
 service = "crane-api"
 
+# 한지붕 메모 (ohsangplay/onehouse 저장소 server/, 가계부와 같은 Worker). https://memo/api/stats 로 부르면 메모 기록을 준다
+[[services]]
+binding = "APP_MEMO"
+service = "onehouse-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"
