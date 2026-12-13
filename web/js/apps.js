@@ -10,6 +10,11 @@
 (function () {
   const DANGGU_GAME = { '4': '4구', '3': '3구', '8': '포켓볼' };
   const DANGGU_MODE = { solo: '혼자', duo: '같이', online: '온라인' };
+  // 4S 챌린지: 방식(mode)별로 세기
+  const FOUR_S = {
+    R: [],
+    count: (R, ev, mode, day) => R.reduce((n, c) => n + (c.ev === ev && c.mode === mode && (day == null || c.day === day) ? c.n : 0), 0),
+  };
 
   window.REPORT_APPS = [
     {
@@ -248,7 +253,79 @@
     },
     // 분석을 넣으면 stats: true로 바꾸고 서버(worker/src/apps.ts, wrangler.toml)에도 추가해요.
     { id: 'yahchoo', name: '오늘도 야추', icon: '🎲' },
-    { id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾' },
+    {
+      id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾', stats: true,
+      labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },
+      // 방식 거르기: 실행처럼 방식과 상관없는 기록은 항상 넣는다
+      filters: [{ id: 'mode', all: '모든 방식', options: [['solo', '혼자 하기'], ['versus', '친구와 대결']],
+        match: (c, v) => c.mode === v || c.ev === 'open' }],
+      // tiles가 먼저 불려서 지금 거른 기록(R)을 남겨 두면, 날짜별 표에서 방식별로 나눠 셀 수 있다.
+      tiles: (R, h) => {
+        FOUR_S.R = R;
+        const solo = FOUR_S.count(R, 'game_start', 'solo'), vs = FOUR_S.count(R, 'game_start', 'versus');
+        return [[h.pct(solo, solo + vs), '혼자 하기 비율'], [h.fmt(h.sum(R, 'watch')), '관전'], [h.fmt(h.sum(R, 'rank_submit')), '랭킹 등록']];
+      },
+      daily: [
+        ['혼자 시작', (by, d) => FOUR_S.count(FOUR_S.R, 'game_start', 'solo', d)],
+        ['대결 시작', (by, d) => FOUR_S.count(FOUR_S.R, 'game_start', 'versus', d)],
+        ['관전', (by, d) => by('watch', d)],
+      ],
+      sections: [
+        { title: '혼자 하기 · 친구와 대결', sub: '방식별',
+          render: (R, h) => {
+            const by = (ev, mode) => FOUR_S.count(R, ev, mode);
+            const items = [
+              { label: '혼자 하기 시작', n: by('game_start', 'solo') },
+              { label: '혼자 하기 맞힘', n: by('game_end', 'solo'), cls: 'good' },
+              { label: '대결 시작', n: by('game_start', 'versus') },
+              { label: '대결 끝남', n: by('game_end', 'versus'), cls: 'good' },
+            ];
+            return h.bars(items, by('game_start', 'solo') + by('game_start', 'versus'));
+          } },
+        { title: '혼자 하기: 몇 번 만에 맞혔나', sub: '맞힌 판 기준',
+          render: (R, h) => h.bars([['1', '4'], ['5', '6'], ['7', '8'], ['9', '10'], ['11', '15']].map(([a, b]) => ({
+            label: b === '15' ? '11번 이상' : `${a}~${b}번`,
+            n: Array.from({ length: Number(b) - Number(a) + 1 }, (_, i) => h.sum(R, 'solo_tries', String(Number(a) + i))).reduce((x, y) => x + y, 0),
+          })), h.sum(R, 'solo_tries')) },
+        { title: '대결 방 들어가기', sub: '방을 어떻게 열었나',
+          render: (R, h) => h.bars([
+            { label: '방 만들기', n: h.sum(R, 'versus_room', 'create') },
+            { label: '코드로 입장', n: h.sum(R, 'versus_room', 'join') },
+            { label: '초대 링크로 입장', n: h.sum(R, 'versus_room', 'link'), cls: 'good' },
+            { label: '관전', n: h.sum(R, 'watch') },
+          ], h.sum(R, 'versus_room') + h.sum(R, 'watch')) },
+        { title: '대결 결과', sub: '끝까지 한 판 (두 사람 모두 기록)',
+          render: (R, h) => h.bars([
+            { label: '이김', n: h.sum(R, 'versus_result', 'win'), cls: 'good' },
+            { label: '짐', n: h.sum(R, 'versus_result', 'lose') },
+          ], h.sum(R, 'versus_result')) },
+        { title: '한 번 켜서 몇 판까지 하나', sub: '실행 대비',
+          render: (R, h) => h.bars(Array.from({ length: 10 }, (_, i) => ({ label: i === 9 ? '10판 이상' : `${i + 1}판 이상`, n: h.sum(R, 'session_game', String(i + 1)) })), h.sum(R, 'open')) },
+        { title: '판당 걸린 시간',
+          render: (R, h) => h.bars([['lt1', '1분 미만'], ['1-3', '1~3분'], ['3-5', '3~5분'], ['5-10', '5~10분'], ['10+', '10분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'game_end', k) })), h.sum(R, 'game_end')) },
+        { title: '공유와 랭킹',
+          render: (R, h) => {
+            const by = (ev, mode) => FOUR_S.count(R, ev, mode);
+            return h.bars([
+              { label: '랭킹 등록', n: h.sum(R, 'rank_submit'), cls: 'good' },
+              { label: '결과 공유', n: by('share', 'solo') },
+              { label: '대결 초대', n: by('share', 'versus') },
+            ], 0);
+          } },
+        { title: '겨울 눈 끄고 켜기', sub: '어디서 눌렀나',
+          render: (R, h) => {
+            const by = (mode, k) => R.filter(c => c.ev === 'snow' && c.mode === mode && c.k === k).reduce((a, c) => a + c.n, 0);
+            return h.bars([
+              { label: '홈 ❄ 끔', n: by('home', 'off') },
+              { label: '홈 ❄ 켬', n: by('home', 'on') },
+              { label: '게임 ❄ 끔', n: by('game', 'off') },
+              { label: '게임 ❄ 켬', n: by('game', 'on') },
+              { label: '설정에서 끔', n: by('settings', 'off') + by('settings', 'game_off') },
+              { label: '설정에서 켬', n: by('settings', 'on') + by('settings', 'game_on') },
+            ], 0);
+          } },
+      ],
+    },
     { id: 'bingo', name: '오늘도 빙고', icon: '🔢' },
     { id: 'golf', name: '오늘부터 골퍼', icon: '⛳' },
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
