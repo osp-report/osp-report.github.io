@@ -173,6 +173,67 @@
           ]) },
       ],
     },
+    {
+      // 한지붕 가계부: 메모처럼 서버에 있는 날짜로 센다 (onehouse 저장소 server/src/routes/stats.ts budgetStats). 금액·메모·이름은 오지 않는다.
+      id: 'budget', name: '한지붕 가계부', icon: '🏠', stats: true,
+      events: { start: 'txn_new', end: 'txn_del' },
+      labels: { start: '새 내역', end: '지운 내역', perOpen: '쓴 기기당 지운 내역' },
+      tiles: (R, h) => [[h.fmt(h.sum(R, 'lg_new')), '새 가계부'], [h.fmt(h.sum(R, 'user_new')), '새 사용자'], [h.fmt(h.sum(R, 'join_ok')), '참여 승인'], [h.fmt(h.sum(R, 'pc_login')), 'PC 로그인']],
+      daily: [['새 가계부', (by, d) => by('lg_new', d)], ['새 사용자', (by, d) => by('user_new', d)], ['자동 기록', (by, d) => by('txn_new', d, 'auto')], ['PC 로그인', (by, d) => by('pc_login', d)]],
+      sections: [
+        { title: '지금 숫자', sub: '전체 누적',
+          note: '사용자 = 가계부에 들어가 있는 기기(앱·웹 브라우저 각각). 최근 7일·30일 사용자는 기록을 넣은 날부터 셉니다.',
+          render: (R, h, data) => {
+            const t = (data && data.totals) || null;
+            if (!t) return '<div class="empty">백업 기록에는 지금 숫자가 없어요</div>';
+            const rows = [['가계부', t.ledgers], ['사용자', t.users], ['멤버 (가계부별)', t.members], ['참여 대기', t.pending], ['내역', t.txns], ['이번 달 내역', t.txns_month], ['고정 지출·수입', t.rules_fixed], ['할부', t.rules_installment], ['알림 켠 사용자', t.push_users], ['가족 내역 알림 켬', t.record_alerts_on], ['로그인된 PC', t.pc_logins], ['최근 7일 사용자', t.active7], ['최근 30일 사용자', t.active30], ['그중 웹 (30일)', t.web30]];
+            return `<div class="tw"><table>${rows.map(([l, v]) => `<tr><td>${l}</td><td style="text-align:right"><b>${h.fmt(v || 0)}</b></td></tr>`).join('')}</table></div><p class="note">${t.active_since ? `사용자 기록 시작 ${t.active_since} · ` : ''}${t.at ? `${new Date(t.at).toLocaleString('ko-KR')} 기준` : ''}</p>`;
+          } },
+        { title: '가계부 인원', sub: '승인된 멤버 수', note: '2명 이상이면 실제로 같이 쓰는 가계부예요.',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.by_members) || {};
+            const items = [['1', '혼자'], ['2', '2명'], ['3', '3명'], ['4', '4명'], ['5+', '5명 이상']].map(([k, label]) => ({ label, n: m[k] || 0, cls: k === '1' ? '' : 'good' }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '이번 달 내역 수', sub: '가계부별',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.by_txns_month) || {};
+            const items = [['0', '0건', 'bad'], ['1-10', '1~10건'], ['11-30', '11~30건'], ['31-100', '31~100건'], ['101+', '101건 이상', 'good']].map(([k, label, cls]) => ({ label, n: m[k] || 0, cls }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '한 사람이 쓰는 가계부 수',
+          render: (R, h, data) => {
+            const m = (data && data.totals && data.totals.ledgers_per_user) || {};
+            const items = [['1', '1개'], ['2', '2개'], ['3', '3개'], ['4+', '4개 이상']].map(([k, label]) => ({ label, n: m[k] || 0 }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '어디서 쓰나', sub: '날짜별 쓴 기기 합',
+          note: '앱은 알림을 허용한 기기만 iOS·안드로이드로 나뉘고, 나머지는 "앱(모름)"이에요.',
+          render: (R, h, data) => {
+            const all = ((data && data.counts) || []).filter(c => c.ev === 'open' && R.some(r => r.day === c.day));
+            const by = p => all.filter(c => c.plat === p).reduce((s, c) => s + c.n, 0);
+            const items = [['ios', 'iOS'], ['android', '안드로이드'], ['app', '앱(모름)'], ['web', '웹']].map(([p, label]) => ({ label, n: by(p) }));
+            return h.bars(items, items.reduce((s, i) => s + i.n, 0));
+          } },
+        { title: '새 내역 종류',
+          render: (R, h) => h.bars([
+            { label: '지출', n: h.sum(R, 'txn_new', 'expense') },
+            { label: '수입', n: h.sum(R, 'txn_new', 'income') },
+            { label: '자동 (고정·할부)', n: h.sum(R, 'txn_new', 'auto'), cls: 'good' },
+          ], h.sum(R, 'txn_new')) },
+        { title: '같이 쓰기와 그 밖의 행동',
+          render: (R, h) => h.bars([
+            { label: '새 가계부', n: h.sum(R, 'lg_new') },
+            { label: '참여 요청', n: h.sum(R, 'join_req') },
+            { label: '참여 승인', n: h.sum(R, 'join_ok'), cls: 'good' },
+            { label: '고정 지출·수입 등록', n: h.sum(R, 'rule_new', 'fixed') },
+            { label: '할부 등록', n: h.sum(R, 'rule_new', 'installment') },
+            { label: 'PC 로그인 (QR)', n: h.sum(R, 'pc_login', 'qr') },
+            { label: 'PC 로그인 (번호)', n: h.sum(R, 'pc_login', 'code') },
+            { label: '내역 지움', n: h.sum(R, 'txn_del') },
+          ]) },
+      ],
+    },
     // 분석을 넣으면 stats: true로 바꾸고 서버(worker/src/apps.ts, wrangler.toml)에도 추가해요.
     { id: 'yahchoo', name: '오늘도 야추', icon: '🎲' },
     { id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾' },
@@ -180,7 +241,6 @@
     { id: 'golf', name: '오늘부터 골퍼', icon: '⛳' },
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
     { id: 'handon', name: '하루 한돈', icon: '🪙' },
-    { id: 'onehouse', name: '한지붕 가계부', icon: '🏠' },
     { id: 'exrate', name: '환율 기록', icon: '💱' },
     { id: 'foldable', name: '펼쳐 뽑기', icon: '📱' },
     { id: 'folderphone', name: '마법의 폴더폰', icon: '🔮' },

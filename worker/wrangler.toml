@@ -55,6 +55,11 @@ service = "crane-api"
 binding = "APP_MEMO"
 service = "onehouse-api"
 
+# 한지붕 가계부 (메모와 같은 Worker). https://budget/api/stats 로 부르면 가계부 기록을 준다 (KEY_BUDGET = onehouse의 BUDGET_STATS_KEY)
+[[services]]
+binding = "APP_BUDGET"
+service = "onehouse-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"

@@ -204,7 +204,8 @@
       const devBy = d => devs.filter(x => x.day === d).reduce((s, x) => s + x.n, 0);
       const devVals = days.map(devBy);
       const devSum = devVals.reduce((s, v) => s + v, 0);
-      const opens = sumOf(R, 'open'), starts = sumOf(R, 'game_start'), ends = sumOf(R, 'game_end');
+      const EV = Object.assign({ start: 'game_start', end: 'game_end' }, a.events); // 앱마다 '시작·끝'에 쓸 기록 이름
+      const opens = sumOf(R, 'open'), starts = sumOf(R, EV.start), ends = sumOf(R, EV.end);
       const tiles = [[fmt(devVals[devVals.length - 1]), '오늘 기기'], [fmt(Math.round(devSum / days.length)), '하루 평균 기기'], [fmt(opens), '실행'], [fmt(starts), L.start], [fmt(ends), L.end], [opens ? (ends / opens).toFixed(2) : '–', L.perOpen], ...(a.tiles ? a.tiles(R, H) : [])];
       const by = (ev, d, k) => R.reduce((s, c) => s + (c.ev === ev && c.day === d && (k == null || c.k === k) ? c.n : 0), 0);
       const extra = a.daily || [];
@@ -216,7 +217,7 @@
         ${a.sections && a.sections.length ? `<div class="grid" style="margin-top:12px">${a.sections.map(s => `<section class="card"><h2>${esc(s.title)}${s.sub ? ` <small>${esc(s.sub)}</small>` : ''}</h2>${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${s.render(R, H, data)}</section>`).join('')}</div>` : ''}
         <section class="card" style="margin-top:12px"><h2>날짜별</h2><div class="tw"><table>
           <tr><th>날짜</th><th>기기</th><th>실행</th><th>${esc(L.start)}</th><th>${esc(L.end)}</th><th>실행당</th>${extra.map(([l]) => `<th>${esc(l)}</th>`).join('')}</tr>
-          ${days.slice().reverse().map(d => { const o = by('open', d), e = by('game_end', d); return `<tr><td>${dayLabel(d)}</td><td>${fmt(devBy(d))}</td><td>${fmt(o)}</td><td>${fmt(by('game_start', d))}</td><td>${fmt(e)}</td><td>${o ? (e / o).toFixed(2) : '–'}</td>${extra.map(([, f]) => `<td>${fmt(f(by, d))}</td>`).join('')}</tr>`; }).join('')}
+          ${days.slice().reverse().map(d => { const o = by('open', d), e = by(EV.end, d); return `<tr><td>${dayLabel(d)}</td><td>${fmt(devBy(d))}</td><td>${fmt(o)}</td><td>${fmt(by(EV.start, d))}</td><td>${fmt(e)}</td><td>${o ? (e / o).toFixed(2) : '–'}</td>${extra.map(([, f]) => `<td>${fmt(f(by, d))}</td>`).join('')}</tr>`; }).join('')}
         </table></div></section>
         <details class="card" style="margin-top:12px"><summary>모든 이벤트 <small class="note">이름 · 값별 합계</small></summary><div class="tw"><table><tr><th>이벤트</th><th>횟수</th></tr>${Object.entries(evs).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${fmt(n)}</td></tr>`).join('') || '<tr><td colspan="2">기록이 없어요</td></tr>'}</table></div></details>`;
       columnChart($('#devChart'), days, devVals, '기기');

@@ -29,6 +29,7 @@
 | `KEY_DANGGU` | 오늘도 당구 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_CRANE` | 천 마리 학 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_MEMO` | 한지붕 저장소(ohsangplay/onehouse)의 `MEMO_STATS_KEY`와 같은 값 |
+| `KEY_BUDGET` | 한지붕 저장소(ohsangplay/onehouse)의 `BUDGET_STATS_KEY`와 같은 값 |
 
 ## 메일 보내기 준비 (Cloudflare)
 
@@ -81,3 +82,5 @@ cd worker && printf 'REPORT_KEY=test\nLOGIN_EMAIL=me@example.com\nMAIL_DEV=1\nPU
 cd web && python3 -m http.server 8080
 # http://127.0.0.1:8080/?api=http://127.0.0.1:8787/report  (MAIL_DEV=1이면 허용 링크가 wrangler 로그에 찍힌다)
 ```
+
+> 앱 서버(Worker)가 아직 Cloudflare에 없으면 배포할 때 그 앱 연결만 빼고 올린다 (`worker/scripts/prune-services.mjs`). 그 앱 서버를 배포한 뒤 Report server 워크플로를 다시 돌리면 연결된다.

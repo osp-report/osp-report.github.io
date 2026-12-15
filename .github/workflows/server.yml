@@ -53,6 +53,7 @@ jobs:
       KEY_DANGGU: ${{ secrets.KEY_DANGGU }}
       KEY_CRANE: ${{ secrets.KEY_CRANE }}
       KEY_MEMO: ${{ secrets.KEY_MEMO }}
+      KEY_BUDGET: ${{ secrets.KEY_BUDGET }}
       # 로그인 허용 메일을 받을 주소 (Cloudflare Email Routing에서 인증한 주소)
       LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
     steps:
@@ -63,10 +64,13 @@ jobs:
           cache: npm
           cache-dependency-path: worker/package-lock.json
       - run: npm ci
+      # 아직 Cloudflare에 없는 앱 서버는 연결에서 잠깐 빼고 배포한다 (하나 때문에 전체 배포가 멈추지 않게)
+      - name: Skip app servers that are not deployed yet
+        run: node scripts/prune-services.mjs wrangler.toml
       - run: npx wrangler deploy
       - name: Set secrets
         run: |
-          for name in REPORT_KEY KEY_DANGGU KEY_CRANE KEY_MEMO LOGIN_EMAIL; do
+          for name in REPORT_KEY KEY_DANGGU KEY_CRANE KEY_MEMO KEY_BUDGET LOGIN_EMAIL; do
             val="${!name}"
             if [ -n "$val" ]; then printf '%s' "$val" | npx wrangler secret put "$name"; else echo "::warning::$name Secret이 없어요"; fi
           done
