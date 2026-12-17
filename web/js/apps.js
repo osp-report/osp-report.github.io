@@ -252,7 +252,147 @@
       ],
     },
     // 분석을 넣으면 stats: true로 바꾸고 서버(worker/src/apps.ts, wrangler.toml)에도 추가해요.
-    { id: 'yahchoo', name: '오늘도 야추', icon: '🎲' },
+    {
+      // 오늘도 야추: 서버 events 테이블(90일)을 날짜별 횟수로 줄여서 준다 (yahchoo.github.io 저장소 worker/src/stats.ts)
+      // mode: solo(혼자)·match(같이) · game: 혼자는 basic/item, 같이는 1v1·1v1v1·2v2 (+item = 아이템전)
+      id: 'yahchoo', name: '오늘도 야추', icon: '🎲', stats: true,
+      labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },
+      filters: [
+        { id: 'mode', all: '모든 방식', options: [['solo', '혼자 하기'], ['match', '같이 하기']],
+          match: (c, v) => c.mode === v || !['game_start', 'game_end', 'solo_score', 'solo_abandon', 'item_use', 'item_buy', 'room_create', 'room_join', 'watch', 'match_leave', 'match_drop', 'match_rematch', 'cheer', 'jeer', 'solo_offline'].includes(c.ev) },
+        { id: 'items', all: '기본전·아이템전', options: [['basic', '기본전'], ['item', '아이템전']],
+          match: (c, v) => !c.game || (v === 'item' ? /item/.test(c.game) : !/item/.test(c.game)) },
+      ],
+      tiles: (R, h) => {
+        const n = (f) => R.reduce((a, c) => a + (f(c) ? c.n : 0), 0);
+        const soloS = n(c => c.ev === 'game_start' && c.mode === 'solo'), soloQ = h.sum(R, 'solo_abandon');
+        return [
+          [soloS ? h.pct(soloQ, soloS) : '–', '혼자 하기 중도 포기'],
+          [h.fmt(n(c => c.ev === 'game_start' && c.mode === 'match')), '같이 하기 판'],
+          [h.fmt(h.sum(R, 'attend')), '출석 받음'],
+          [h.fmt(h.sum(R, 'client_error') + h.sum(R, 'server_error')), '오류'],
+        ];
+      },
+      daily: [
+        ['혼자 끝', (by, d) => by('game_end', d)],
+        ['포기', (by, d) => by('solo_abandon', d)],
+        ['출석', (by, d) => by('attend', d)],
+      ],
+      sections: [
+        { title: '다시 오는 비율', sub: '처음 켠 날별',
+          note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지. 기록은 2026-12-18부터라 첫날은 기존 사용자도 섞여 있어요.',
+          render: (R, h, data) => {
+            const rows = (data && data.retention) || [];
+            if (!rows.length) return '<p class="note">아직 기록이 없어요.</p>';
+            const p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
+            return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
+          } },
+        { title: '혼자 하기', sub: '기본전 · 아이템전',
+          note: '중도 포기 = 2일 동안 끝내지 않은 판 (매일 새벽 정리 때 셈).',
+          render: (R, h) => {
+            const n = (ev, g) => R.reduce((a, c) => a + (c.ev === ev && c.mode === 'solo' && c.game === g ? c.n : 0), 0);
+            const all = n('game_start', 'basic') + n('game_start', 'item');
+            return h.bars([
+              { label: '기본전 시작', n: n('game_start', 'basic') },
+              { label: '기본전 끝', n: n('game_end', 'basic'), cls: 'good' },
+              { label: '기본전 포기', n: n('solo_abandon', 'basic'), cls: 'bad' },
+              { label: '아이템전 시작', n: n('game_start', 'item') },
+              { label: '아이템전 끝', n: n('game_end', 'item'), cls: 'good' },
+              { label: '아이템전 포기', n: n('solo_abandon', 'item'), cls: 'bad' },
+              { label: '오프라인으로 함', n: h.sum(R, 'solo_offline') },
+              { label: '랭킹 등록', n: h.sum(R, 'rank_submit') },
+            ], all);
+          } },
+        { title: '혼자 하기 점수', sub: '끝낸 판',
+          render: (R, h) => h.bars([['lt100', '100점 미만'], ['100-149', '100~149'], ['150-199', '150~199'], ['200-249', '200~249'], ['250+', '250점 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'solo_score', k), cls: k === '250+' ? 'good' : '' })), h.sum(R, 'solo_score')) },
+        { title: '포기한 판은 몇 칸까지 채웠나', sub: '혼자 하기 중도 포기 · 같이 하기 앱 닫음',
+          note: '0칸이 많으면 시작만 하고 바로 나간 것. 같이 하기는 게임 중에 앱을 닫거나 연결이 끊긴 순간 기준이에요.',
+          render: (R, h) => {
+            const by = (ev, k) => R.reduce((a, c) => a + (c.ev === ev && c.k === k ? c.n : 0), 0);
+            return h.bars([['0', '0칸'], ['1-3', '1~3칸'], ['4-7', '4~7칸'], ['8-11', '8~11칸']].flatMap(([k, label]) => [
+              { label: `혼자 ${label}`, n: by('solo_abandon', k) },
+              { label: `같이 ${label}`, n: by('match_drop', k) },
+            ]));
+          } },
+        { title: '판당 걸린 시간', sub: '혼자 하기',
+          render: (R, h) => {
+            const by = (k) => R.reduce((a, c) => a + (c.ev === 'game_end' && c.mode === 'solo' && c.k === k ? c.n : 0), 0);
+            return h.bars([['lt3', '3분 미만'], ['3-5', '3~5분'], ['5-10', '5~10분'], ['10-20', '10~20분'], ['20+', '20분 이상']].map(([k, label]) => ({ label, n: by(k) })), 0);
+          } },
+        { title: '같이 하기 흐름', sub: '방을 만들고 끝까지',
+          note: '시작·끝은 판마다 한 번. 나가기 버튼·앱 닫음은 사람마다 세요. 못 끝내고 닫힘 = 다들 나가서 방이 정리됨.',
+          render: (R, h) => {
+            const end = (k) => R.reduce((a, c) => a + (c.ev === 'game_end' && c.mode === 'match' && c.k === k ? c.n : 0), 0);
+            const start = R.reduce((a, c) => a + (c.ev === 'game_start' && c.mode === 'match' ? c.n : 0), 0);
+            const ended = R.reduce((a, c) => a + (c.ev === 'game_end' && c.mode === 'match' && c.k !== 'idle' ? c.n : 0), 0);
+            return h.bars([
+              { label: '방 만들기', n: h.sum(R, 'room_create') },
+              { label: '참가', n: h.sum(R, 'room_join') },
+              { label: '시작', n: start },
+              { label: '끝까지 함', n: ended, cls: 'good' },
+              { label: '못 끝내고 닫힘', n: end('idle'), cls: 'bad' },
+              { label: '게임 중 나가기 버튼', n: h.sum(R, 'match_leave', 'playing') },
+              { label: '게임 중 앱 닫음·끊김', n: h.sum(R, 'match_drop'), cls: 'bad' },
+              { label: '다시 하기', n: h.sum(R, 'match_rematch') },
+            ]);
+          } },
+        { title: '같이 하기 방식', sub: '시작한 판',
+          render: (R, h) => {
+            const kinds = {};
+            for (const c of R) if (c.ev === 'game_start' && c.mode === 'match') { const k = (c.game || '?').replace('1v1v1', '1:1:1').replace('1v1', '1:1').replace('2v2', '2:2').replace('+item', ' 아이템전'); kinds[k] = (kinds[k] || 0) + c.n; }
+            return h.bars(Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n })), 0);
+          } },
+        { title: '초대', sub: '초대 버튼과 초대 링크',
+          render: (R, h) => h.bars([
+            { label: '공유 시트로 보냄', n: h.sum(R, 'invite', 'share') },
+            { label: '링크 복사', n: h.sum(R, 'invite', 'copy') },
+            { label: '공유 취소', n: h.sum(R, 'invite', 'cancel') },
+            { label: '초대 링크로 실행', n: R.reduce((a, c) => a + (c.ev === 'open' && c.mode === 'invite' ? c.n : 0), 0), cls: 'good' },
+          ]) },
+        { title: '아이템', sub: '쓴 횟수 · 포인트로 산 횟수',
+          render: (R, h) => {
+            const names = { reroll: '한 번 더', erase: '칸 지우기', flip: '뒤집기', attack: '공격' };
+            return h.bars(Object.entries(names).flatMap(([k, label]) => [
+              { label: `${label} 씀`, n: h.sum(R, 'item_use', k) },
+              { label: `${label} 삼`, n: h.sum(R, 'item_buy', k), cls: 'hi' },
+            ]));
+          } },
+        { title: '관전', render: (R, h) => h.bars([
+            { label: '관전 입장', n: h.sum(R, 'watch') },
+            { label: '응원', n: h.sum(R, 'cheer'), cls: 'good' },
+            { label: '뿅망치', n: h.sum(R, 'jeer', 'hammer') },
+            { label: '바나나', n: h.sum(R, 'jeer', 'banana') },
+          ]) },
+        { title: '포인트·계정', render: (R, h) => h.bars([
+            { label: '새로 가입', n: R.reduce((a, c) => a + (c.ev === 'login' && c.mode === 'new' ? c.n : 0), 0), cls: 'good' },
+            { label: '다시 로그인', n: R.reduce((a, c) => a + (c.ev === 'login' && c.mode === 'again' ? c.n : 0), 0) },
+            { label: '로그인 실패', n: h.sum(R, 'login_fail'), cls: 'bad' },
+            { label: '출석 받음', n: h.sum(R, 'attend', 'day') + h.sum(R, 'attend', 'week') },
+            { label: '7일 연속 보너스', n: h.sum(R, 'attend', 'week'), cls: 'good' },
+            { label: '광고 보고 2배', n: h.sum(R, 'ad_reward', 'watched') },
+            { label: '광고 중간에 닫음', n: h.sum(R, 'ad_reward', 'skipped') },
+            { label: '아바타 상점 구매', n: h.sum(R, 'shop_buy') },
+            { label: '닉네임 바꿈 (유료)', n: h.sum(R, 'nickname', 'paid') },
+            { label: '계정 삭제', n: h.sum(R, 'account_delete'), cls: 'bad' },
+          ]) },
+        { title: '화면별 머문 시간', sub: '다른 화면으로 가거나 앱을 내릴 때',
+          render: (R, h) => {
+            const label = { home: '처음', online: '같이 하기', lobby: '대기실', game_solo: '혼자 게임', game_match: '같이 게임', game: '게임', ranking: '랭킹', closet: '아바타', stats: '내 기록' };
+            const ks = [['lt10s', '10초↓'], ['10-30s', '10~30초'], ['30-60s', '30초~1분'], ['1-3m', '1~3분'], ['3-10m', '3~10분'], ['10m+', '10분↑']];
+            const scr = [...new Set(R.filter(c => c.ev === 'stay').map(c => c.mode || '?'))];
+            if (!scr.length) return '<div class="empty">아직 기록이 없어요</div>';
+            const cell = (s, k) => R.reduce((a, c) => a + (c.ev === 'stay' && (c.mode || '?') === s && c.k === k ? c.n : 0), 0);
+            return `<div class="tw"><table><tr><th>화면</th>${ks.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${scr.map(s => `<tr><td>${label[s] || s}</td>${ks.map(([k]) => `<td>${h.fmt(cell(s, k))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+          } },
+        { title: '오류와 연결', sub: '버전 거르기로 새 버전만 볼 수 있어요',
+          render: (R, h) => h.bars([
+            { label: '화면 오류', n: h.sum(R, 'client_error'), cls: 'bad' },
+            { label: '서버 오류', n: h.sum(R, 'server_error'), cls: 'bad' },
+            { label: '같이 하기 다시 연결', n: h.sum(R, 'ws_reconnect') },
+            { label: '혼자 하기 오프라인', n: h.sum(R, 'solo_offline') },
+          ]) },
+      ],
+    },
     {
       id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾', stats: true,
       labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },

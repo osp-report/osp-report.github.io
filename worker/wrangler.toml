@@ -65,6 +65,11 @@ service = "onehouse-api"
 binding = "APP_4S"
 service = "four-s-challenge-api"
 
+# 오늘도 야추 (yahchoo/yahchoo.github.io 저장소 worker/). KEY_YAHCHOO = 야추 저장소의 STATS_KEY
+[[services]]
+binding = "APP_YAHCHOO"
+service = "yacht-dice-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"

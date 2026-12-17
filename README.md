@@ -31,6 +31,7 @@
 | `KEY_MEMO` | 한지붕 저장소(ohsangplay/onehouse)의 `MEMO_STATS_KEY`와 같은 값 |
 | `KEY_BUDGET` | 한지붕 저장소(ohsangplay/onehouse)의 `BUDGET_STATS_KEY`와 같은 값 |
 | `KEY_4S` | 4S 챌린지 저장소의 `STATS_KEY`와 같은 값 |
+| `KEY_YAHCHOO` | 오늘도 야추 저장소의 `STATS_KEY`와 같은 값 |
 
 ## 메일 보내기 준비 (Cloudflare)
 
