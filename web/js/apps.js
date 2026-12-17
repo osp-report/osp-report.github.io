@@ -67,7 +67,7 @@
         match: (c, v) => c.mode === v || !['game_start', 'game_end', 'fold_quit', 'fold_help', 'spin'].includes(c.ev) }],
       tiles: (R, h) => {
         const s = h.sum(R, 'game_start'), q = h.sum(R, 'fold_quit');
-        return [[h.fmt(h.sum(R, 'reward_done')), '보상형 끝까지 봄'], [s ? h.pct(q, s) : '–', '접다가 그만둠'], [h.fmt(h.sum(R, 'wish_done')), '천 마리 완성']];
+        return [[h.fmt(h.sum(R, 'reward_done')), '보상형 끝까지 봄'], [h.fmt(h.sum(R, 'streak_saved')), '광고로 연속 이어감'], [s ? h.pct(q, s) : '–', '접다가 그만둠'], [h.fmt(h.sum(R, 'wish_done')), '천 마리 완성']];
       },
       daily: [['보상형 봄', (by, d) => by('reward_done', d)], ['색종이 받음', (by, d) => by('paper_grant', d)], ['그만둠', (by, d) => by('fold_quit', d)]],
       sections: [
@@ -79,14 +79,26 @@
             const p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
             return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
           } },
-        { title: '보상형 광고', sub: '버튼부터 보상까지', note: '버튼 보임은 기기마다 하루 한 번만 세요.',
-          render: (R, h) => h.bars([
+        { title: '보상형 광고 · 색종이 +5', sub: '버튼부터 보상까지', note: '버튼 보임은 기기마다 하루 한 번만 세요. 1.1.0 전 버전은 용도 구분 없이 여기에 들어가요.',
+          render: (R, h) => { const m = ev => R.filter(c => c.ev === ev && c.mode !== 'streak'); return h.bars([
             { label: '버튼 보임', n: h.sum(R, 'reward_offer') },
-            { label: '누름', n: h.sum(R, 'reward_click') },
-            { label: '준비 안 됨', n: h.sum(R, 'reward_notready'), cls: 'bad' },
-            { label: '끝까지 봄', n: h.sum(R, 'reward_done'), cls: 'good' },
-            { label: '중간에 닫음', n: h.sum(R, 'reward_skip') },
-          ], h.sum(R, 'reward_offer')) },
+            { label: '누름', n: h.sum(m('reward_click'), 'reward_click') },
+            { label: '준비 안 됨', n: h.sum(m('reward_notready'), 'reward_notready'), cls: 'bad' },
+            { label: '끝까지 봄', n: h.sum(m('reward_done'), 'reward_done'), cls: 'good' },
+            { label: '중간에 닫음', n: h.sum(m('reward_skip'), 'reward_skip') },
+          ], h.sum(R, 'reward_offer')); } },
+        { title: '연속 출석', sub: '1.1.0부터', note: '하루만 빠졌을 때 광고로 이어가기 카드가 떠요 (기기마다 하루 한 번 셈).',
+          render: (R, h) => { const m = ev => R.filter(c => c.ev === ev && c.mode === 'streak'); return h.bars([
+            { label: '이어가기 카드 보임', n: h.sum(R, 'streak_offer') },
+            { label: '광고 누름', n: h.sum(m('reward_click'), 'reward_click') },
+            { label: '광고 끝까지 → 이어감', n: h.sum(R, 'streak_saved'), cls: 'good' },
+            { label: '괜찮아요', n: h.sum(R, 'streak_skip') },
+            { label: '기록 끊김 (2일 이상)', n: h.sum(R, 'streak_reset'), cls: 'bad' },
+            { label: '7일 무늬 종이 받음', n: h.sum(R.filter(c => c.mode === 'pattern'), 'streak_gift') },
+            { label: '금박 종이 받음', n: h.sum(R.filter(c => c.mode === 'foil'), 'streak_gift'), cls: 'good' },
+            { label: '출석 달력 열기', n: h.sum(R, 'calendar_open') },
+            { label: '통 기울이기 써 봄', n: h.sum(R, 'tilt') },
+          ]); } },
         { title: '켰을 때 남은 색종이', sub: '실행 대비', note: '많이 쌓여 있으면 광고로 더 받을 이유가 적어요.',
           render: (R, h) => h.bars([['0', '0장'], ['1-5', '1~5장'], ['6-10', '6~10장'], ['11-20', '11~20장'], ['21+', '21장 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'stock', k) })), h.sum(R, 'stock')) },
         { title: '접다가 그만둔 단계', sub: '끝낸 단계 수', note: '안내 모드는 11단계, 빠른 접기는 묶어서 7번 끌어요. 숫자는 그만두기 전에 끝낸 단계(0~10).',
