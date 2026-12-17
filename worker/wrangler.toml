@@ -60,6 +60,11 @@ service = "onehouse-api"
 binding = "APP_BUDGET"
 service = "onehouse-api"
 
+# 4S 챌린지 (4s-challenge.github.io 저장소 worker/)
+[[services]]
+binding = "APP_4S"
+service = "four-s-challenge-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"
