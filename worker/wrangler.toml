@@ -70,6 +70,11 @@ service = "four-s-challenge-api"
 binding = "APP_YAHCHOO"
 service = "yacht-dice-api"
 
+# 하루 한돈 (haru-handon/haru-handon.github.io 저장소 worker/). KEY_HANDON = 하루 한돈 저장소의 STATS_KEY
+[[services]]
+binding = "APP_HANDON"
+service = "handon-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"
