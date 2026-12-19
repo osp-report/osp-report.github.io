@@ -474,7 +474,7 @@
         const m = (mode) => R.filter(c => c.ev === 'fortune' && c.mode === mode);
         return [[h.fmt(h.sum(R, 'reward_done')), '보상형 끝까지 봄'], [h.fmt(h.sum(m('daily'), 'fortune', 'new') + h.sum(m('bonus'), 'fortune', 'new')), '새 문구 모음'], [h.fmt(h.sum(R, 'label')), '라벨 받음'], [h.fmt(h.sum(R, 'dogam_open')), '도감 열기']];
       },
-      daily: [['보상형 봄', (by, d) => by('reward_done', d)], ['도감 열기', (by, d) => by('dogam_open', d)], ['다시 옴', (by, d) => by('comeback', d)]],
+      daily: [['보상형 봄', (by, d) => by('reward_done', d)], ['공유', (by, d) => by('share_click', d)], ['다시 옴', (by, d) => by('comeback', d)]],
       sections: [
         { title: '다시 오는 비율', sub: '처음 켠 날별',
           note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지. 기록을 넣은 첫날(1.1.0)은 기존 사용자도 섞여 있어요.',
@@ -501,6 +501,26 @@
           ], h.sum(R, 'game_start')) },
         { title: '연속 출석', sub: '금 받은 날 기준',
           render: (R, h) => h.bars([['1', '1일'], ['2', '2일'], ['3-6', '3~6일'], ['7-13', '7~13일'], ['14-29', '14~29일'], ['30+', '30일 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'streak', k), cls: k === '1' ? '' : 'good' })), h.sum(R, 'streak')) },
+        { title: '연속 보너스 · 표창', sub: '7일째 2돈 · 30일째 5돈',
+          note: '표창은 가장 길었던 연속 기록이 7·30·100일을 넘을 때 처음 한 번.',
+          render: (R, h) => h.bars([
+            { label: '보너스 2돈 (7의 배수 날)', n: h.sum(R, 'streak_bonus', '2'), cls: 'good' },
+            { label: '보너스 5돈 (30의 배수 날)', n: h.sum(R, 'streak_bonus', '5'), cls: 'good' },
+            { label: '은빛 표창 (7일)', n: h.sum(R, 'medal', '7') },
+            { label: '금빛 표창 (30일)', n: h.sum(R, 'medal', '30') },
+            { label: '빛나는 금빛 표창 (100일)', n: h.sum(R, 'medal', '100') },
+          ], h.sum(R, 'game_end')) },
+        { title: '알림 시간', sub: '바꾼 횟수', render: (R, h) => {
+            const ks = [...new Set(R.filter(c => c.ev === 'notif_time').map(c => c.k))].sort();
+            if (!ks.length) return '<p class="note">아직 기록이 없어요.</p>';
+            return h.bars(ks.map(k => ({ label: k === 'off' ? '알림 끔' : k, n: h.sum(R, 'notif_time', k), cls: k === 'off' ? 'bad' : '' })), h.sum(R, 'notif_time'));
+          } },
+        { title: '공유', sub: '오늘의 문구 카드', note: '보낸 곳은 iOS만 알 수 있어요.',
+          render: (R, h) => h.bars([
+            { label: '공유 누름 · 오늘 문구만', n: h.sum(R, 'share_click', 'daily') },
+            { label: '공유 누름 · 하나 더까지', n: h.sum(R, 'share_click', 'both') },
+            ...[['kakao', '카카오톡'], ['instagram', '인스타그램'], ['message', '메시지'], ['save', '사진 저장'], ['other', '기타']].map(([k, l]) => ({ label: `보냄 · ${l}`, n: h.sum(R, 'share_done', k), cls: 'good' })),
+          ], h.sum(R, 'share_click')) },
         { title: '쉬었다 다시 옴', sub: '쉰 날 수', note: '연속이 끊긴 뒤 돌아온 사람. 연속 보호 같은 기능을 넣을지 판단할 때.',
           render: (R, h) => h.bars([['1', '하루'], ['2-6', '2~6일'], ['7-29', '7~29일'], ['30+', '30일 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'comeback', k) })), h.sum(R, 'game_end')) },
         { title: '모은 금', sub: '받은 직후 · 하루 상태',
