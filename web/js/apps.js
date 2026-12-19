@@ -466,10 +466,123 @@
           } },
       ],
     },
+    {
+      // 하루 한돈 (haru-handon 저장소 worker/, handon-api). 이벤트 목록은 그 저장소 worker/src/events.ts
+      id: 'handon', name: '하루 한돈', icon: '🪙', stats: true,
+      labels: { start: '금고 열기', end: '금 1돈 받음', perOpen: '실행당 받음' },
+      tiles: (R, h) => {
+        const m = (mode) => R.filter(c => c.ev === 'fortune' && c.mode === mode);
+        return [[h.fmt(h.sum(R, 'reward_done')), '보상형 끝까지 봄'], [h.fmt(h.sum(m('daily'), 'fortune', 'new') + h.sum(m('bonus'), 'fortune', 'new')), '새 문구 모음'], [h.fmt(h.sum(R, 'label')), '라벨 받음'], [h.fmt(h.sum(R, 'dogam_open')), '도감 열기']];
+      },
+      daily: [['보상형 봄', (by, d) => by('reward_done', d)], ['공유', (by, d) => by('share_click', d)], ['다시 옴', (by, d) => by('comeback', d)]],
+      sections: [
+        { title: '다시 오는 비율', sub: '처음 켠 날별',
+          note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지. 기록을 넣은 첫날(1.1.0)은 기존 사용자도 섞여 있어요.',
+          render: (R, h, data) => {
+            const rows = (data && data.retention) || [];
+            if (!rows.length) return '<p class="note">아직 기록이 없어요.</p>';
+            const p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
+            return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
+          } },
+        { title: '어디서 들어왔나', sub: '실행 기준', note: '위젯·알림이 출석을 얼마나 끌어오는지.',
+          render: (R, h) => h.bars([
+            { label: '앱 아이콘', n: h.sum(R, 'open', 'icon') },
+            { label: '위젯', n: h.sum(R, 'open', 'widget'), cls: 'good' },
+            { label: '아침 알림', n: h.sum(R, 'open', 'notif'), cls: 'good' },
+          ], h.sum(R, 'open')) },
+        { title: '금고 문 누름', sub: '오늘 처음 / 이미 받은 날',
+          note: '이미 받은 날에도 다시 여는지 보기 (골드바 구경).',
+          render: (R, h) => h.bars([
+            { label: '오늘 처음 (금 받음)', n: h.sum(R.filter(c => c.mode === 'new'), 'game_start'), cls: 'good' },
+            { label: '이미 받은 날 또 열기', n: h.sum(R.filter(c => c.mode === 'again'), 'game_start') },
+            { label: '금괴 넣기 (닫기)', n: h.sum(R, 'vault_close') },
+            { label: '골드바 톡 침', n: h.sum(R, 'bar_tap') },
+            { label: '골드바 뒷면 봄', n: h.sum(R, 'bar_flip') },
+          ], h.sum(R, 'game_start')) },
+        { title: '연속 출석', sub: '금 받은 날 기준',
+          render: (R, h) => h.bars([['1', '1일'], ['2', '2일'], ['3-6', '3~6일'], ['7-13', '7~13일'], ['14-29', '14~29일'], ['30+', '30일 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'streak', k), cls: k === '1' ? '' : 'good' })), h.sum(R, 'streak')) },
+        { title: '연속 보너스 · 표창', sub: '7일째 2돈 · 30일째 5돈',
+          note: '표창은 가장 길었던 연속 기록이 7·30·100·500·1000일을 넘을 때 처음 한 번.',
+          render: (R, h) => h.bars([
+            { label: '보너스 2돈 (7의 배수 날)', n: h.sum(R, 'streak_bonus', '2'), cls: 'good' },
+            { label: '보너스 5돈 (30의 배수 날)', n: h.sum(R, 'streak_bonus', '5'), cls: 'good' },
+            { label: '은빛 표창 (7일)', n: h.sum(R, 'medal', '7') },
+            { label: '금빛 표창 (30일)', n: h.sum(R, 'medal', '30') },
+            { label: '빛나는 금빛 표창 (100일)', n: h.sum(R, 'medal', '100') },
+            { label: '홍금빛 표창 (500일)', n: h.sum(R, 'medal', '500') },
+            { label: '백금빛 표창 (1000일)', n: h.sum(R, 'medal', '1000') },
+          ], h.sum(R, 'game_end')) },
+        { title: '알림 시간', sub: '바꾼 횟수', render: (R, h) => {
+            const ks = [...new Set(R.filter(c => c.ev === 'notif_time').map(c => c.k))].sort();
+            if (!ks.length) return '<p class="note">아직 기록이 없어요.</p>';
+            return h.bars(ks.map(k => ({ label: k === 'off' ? '알림 끔' : k, n: h.sum(R, 'notif_time', k), cls: k === 'off' ? 'bad' : '' })), h.sum(R, 'notif_time'));
+          } },
+        { title: '공유', sub: '오늘의 문구 카드', note: '보낸 곳은 iOS만 알 수 있어요.',
+          render: (R, h) => h.bars([
+            { label: '공유 누름 · 오늘 문구만', n: h.sum(R, 'share_click', 'daily') },
+            { label: '공유 누름 · 하나 더까지', n: h.sum(R, 'share_click', 'both') },
+            ...[['kakao', '카카오톡'], ['instagram', '인스타그램'], ['message', '메시지'], ['save', '사진 저장'], ['other', '기타']].map(([k, l]) => ({ label: `보냄 · ${l}`, n: h.sum(R, 'share_done', k), cls: 'good' })),
+          ], h.sum(R, 'share_click')) },
+        { title: '쉬었다 다시 옴', sub: '쉰 날 수', note: '연속이 끊긴 뒤 돌아온 사람. 연속 보호 같은 기능을 넣을지 판단할 때.',
+          render: (R, h) => h.bars([['1', '하루'], ['2-6', '2~6일'], ['7-29', '7~29일'], ['30+', '30일 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'comeback', k) })), h.sum(R, 'game_end')) },
+        { title: '모은 금', sub: '받은 직후 · 하루 상태',
+          render: (R, h) => {
+            const ks = [['0', '0돈'], ['1', '1돈 (첫날)'], ['1-9', '1~9돈'], ['2-9', '2~9돈'], ['10-29', '1냥~'], ['30-99', '3냥~'], ['100+', '10냥 이상']];
+            return h.bars(ks.map(([k, label]) => ({ label: `${label} · 상태`, n: h.sum(R, 'st_don', k) })).filter(i => i.n) .concat(ks.map(([k, label]) => ({ label: `${label} · 받음`, n: h.sum(R, 'game_end', k) })).filter(i => i.n)), 0);
+          } },
+        { title: '냥 축하 · 금고 단계', render: (R, h) => h.bars([
+            ...Array.from({ length: 10 }, (_, i) => ({ label: i === 9 ? '10냥 이상' : `${i + 1}냥 축하`, n: h.sum(R, 'nyang', i === 9 ? '10+' : String(i + 1)) })).filter(i => i.n),
+            { label: '황동 금고로', n: h.sum(R, 'tier_up', '1'), cls: 'good' },
+            { label: '금빛 금고로', n: h.sum(R, 'tier_up', '2'), cls: 'good' },
+            { label: '황금 대금고로', n: h.sum(R, 'tier_up', '3'), cls: 'good' },
+          ], 0) },
+        { title: '보상형 광고 · 문구 하나 더', sub: '버튼부터 보상까지', note: '버튼 보임은 기기마다 하루 한 번만 세요.',
+          render: (R, h) => h.bars([
+            { label: '버튼 보임', n: h.sum(R, 'reward_offer') },
+            { label: '누름', n: h.sum(R, 'reward_click') },
+            { label: '준비 안 됨', n: h.sum(R, 'reward_notready'), cls: 'bad' },
+            { label: '끝까지 봄', n: h.sum(R, 'reward_done'), cls: 'good' },
+            { label: '중간에 닫음', n: h.sum(R, 'reward_skip') },
+          ], h.sum(R, 'reward_offer')) },
+        { title: '문구 도감', render: (R, h) => {
+            const f = (mode, k) => h.sum(R.filter(c => c.mode === mode), 'fortune', k);
+            const cats = [['money', '재물'], ['luck', '행운'], ['bond', '인연'], ['steady', '성실'], ['ease', '여유']];
+            return h.bars([
+              { label: '오늘 문구 · 새 것', n: f('daily', 'new'), cls: 'good' },
+              { label: '오늘 문구 · 이미 있음', n: f('daily', 'dup') },
+              { label: '광고 문구 · 새 것', n: f('bonus', 'new'), cls: 'good' },
+              { label: '광고 문구 · 이미 있음', n: f('bonus', 'dup') },
+              { label: '도감 열기 (위 버튼)', n: h.sum(R.filter(c => c.mode === 'head'), 'dogam_open') },
+              { label: '도감 열기 (아래 버튼)', n: h.sum(R.filter(c => c.mode === 'foot'), 'dogam_open') },
+              ...cats.map(([k, l]) => ({ label: `${l} 라벨 받음`, n: h.sum(R, 'label', k), cls: 'good' })),
+              ...cats.map(([k, l]) => ({ label: `도감에서 ${l} 봄`, n: h.sum(R, 'dogam_cat', k) })),
+            ], 0);
+          } },
+        { title: '모은 문구 · 라벨', sub: '하루 상태', render: (R, h) => h.bars([
+            ...[['0-9', '0~9개'], ['10-19', '10~19개'], ['20-39', '20~39개'], ['40-59', '40~59개'], ['60', '60개 다 모음']].map(([k, label]) => ({ label: `문구 ${label}`, n: h.sum(R, 'st_dogam', k) })),
+            ...[0, 1, 2, 3, 4, 5].map(k => ({ label: `라벨 ${k}개`, n: h.sum(R, 'st_labels', String(k)), cls: k ? 'good' : '' })),
+          ], 0) },
+        { title: '한 번 켜서 쓴 시간', render: (R, h) => h.bars([['lt10s', '10초 미만'], ['10-30s', '10~30초'], ['30-60s', '30초~1분'], ['1-3m', '1~3분'], ['3m+', '3분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'session', k) })), h.sum(R, 'session')) },
+        { title: '기기 상태', sub: '하루 한 번',
+          note: '추적 허용은 iOS만. 추적 허용이 많을수록 광고 단가가 높아요.',
+          render: (R, h) => h.bars([
+            { label: '추적 허용', n: h.sum(R, 'st_att', 'authorized'), cls: 'good' },
+            { label: '추적 거부', n: h.sum(R, 'st_att', 'denied') },
+            { label: '알림 켬', n: h.sum(R, 'st_notif', 'on'), cls: 'good' },
+            { label: '알림 끔', n: h.sum(R, 'st_notif', 'off') },
+            { label: '알림 안 물어봄', n: h.sum(R, 'st_notif', 'unset') },
+            { label: '알림 허용 (물었을 때)', n: h.sum(R, 'notif_ask', 'granted'), cls: 'good' },
+            { label: '알림 거부 (물었을 때)', n: h.sum(R, 'notif_ask', 'denied') },
+            { label: '위젯 없음', n: h.sum(R, 'st_widget', '0') },
+            { label: '위젯 있음', n: h.sum(R, 'st_widget', '1') + h.sum(R, 'st_widget', '2') + h.sum(R, 'st_widget', '3+'), cls: 'good' },
+            { label: '소리 끔', n: h.sum(R, 'st_sound', 'off') },
+            { label: '다크 모드', n: h.sum(R, 'st_theme', 'dark') },
+          ]) },
+      ],
+    },
     { id: 'bingo', name: '오늘도 빙고', icon: '🔢' },
     { id: 'golf', name: '오늘부터 골퍼', icon: '⛳' },
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
-    { id: 'handon', name: '하루 한돈', icon: '🪙' },
     { id: 'exrate', name: '환율 기록', icon: '💱' },
     { id: 'foldable', name: '펼쳐 뽑기', icon: '📱' },
     { id: 'folderphone', name: '마법의 폴더폰', icon: '🔮' },
