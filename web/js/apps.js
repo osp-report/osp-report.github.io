@@ -502,13 +502,15 @@
         { title: '연속 출석', sub: '금 받은 날 기준',
           render: (R, h) => h.bars([['1', '1일'], ['2', '2일'], ['3-6', '3~6일'], ['7-13', '7~13일'], ['14-29', '14~29일'], ['30+', '30일 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'streak', k), cls: k === '1' ? '' : 'good' })), h.sum(R, 'streak')) },
         { title: '연속 보너스 · 표창', sub: '7일째 2돈 · 30일째 5돈',
-          note: '표창은 가장 길었던 연속 기록이 7·30·100일을 넘을 때 처음 한 번.',
+          note: '표창은 가장 길었던 연속 기록이 7·30·100·500·1000일을 넘을 때 처음 한 번.',
           render: (R, h) => h.bars([
             { label: '보너스 2돈 (7의 배수 날)', n: h.sum(R, 'streak_bonus', '2'), cls: 'good' },
             { label: '보너스 5돈 (30의 배수 날)', n: h.sum(R, 'streak_bonus', '5'), cls: 'good' },
             { label: '은빛 표창 (7일)', n: h.sum(R, 'medal', '7') },
             { label: '금빛 표창 (30일)', n: h.sum(R, 'medal', '30') },
             { label: '빛나는 금빛 표창 (100일)', n: h.sum(R, 'medal', '100') },
+            { label: '홍금빛 표창 (500일)', n: h.sum(R, 'medal', '500') },
+            { label: '백금빛 표창 (1000일)', n: h.sum(R, 'medal', '1000') },
           ], h.sum(R, 'game_end')) },
         { title: '알림 시간', sub: '바꾼 횟수', render: (R, h) => {
             const ks = [...new Set(R.filter(c => c.ev === 'notif_time').map(c => c.k))].sort();
