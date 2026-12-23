@@ -77,6 +77,7 @@
 3. `worker/wrangler.toml`에 `[[services]] binding = "APP_<앱>" service = "<앱 Worker 이름>"`
 4. `.github/workflows/server.yml`의 env와 `for name in ...` 목록에 `KEY_<앱>`, 저장소 Secret에도 추가
 5. `web/js/apps.js`에서 그 앱을 `stats: true`로 바꾸고, 따로 보고 싶은 카드는 `sections`에 추가
+   - iOS·안드로이드·웹 말고 더 있는 플랫폼(4S 챌린지의 포글 등)은 `platforms: [['pogl', '포글']]`처럼 적으면 플랫폼 선택에 덧붙는다
 
 ## 내 컴퓨터에서 보기
 

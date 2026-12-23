@@ -6,6 +6,7 @@
  *   devices: [{ day, plat, ver, n }]                      날짜별 기기 수
  * 모든 앱에 공통으로 open(실행), game_start(시작), game_end(끝) 이벤트를 쓰면 기본 화면이 그대로 나온다.
  * 앱마다 따로 보고 싶은 건 sections에 카드로 넣는다. 없는 이벤트는 "모든 이벤트" 표에서 볼 수 있다.
+ * iOS·안드로이드·웹 말고 더 있는 플랫폼은 platforms: [[plat 값, 화면 이름]]에 적으면 플랫폼 선택에 덧붙는다.
  */
 (function () {
   const DANGGU_GAME = { '4': '4구', '3': '3구', '8': '포켓볼' };
@@ -395,6 +396,7 @@
     },
     {
       id: '4s', name: '4S 챌린지 - 숫자야구', icon: '⚾', stats: true,
+      platforms: [['pogl', '포글']], // pogl.com에 올린 웹 빌드
       labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },
       // 방식 거르기: 실행처럼 방식과 상관없는 기록은 항상 넣는다
       filters: [{ id: 'mode', all: '모든 방식', options: [['solo', '혼자 하기'], ['versus', '친구와 대결']],
