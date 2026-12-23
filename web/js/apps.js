@@ -264,6 +264,7 @@
       // 오늘도 야추: 서버 events 테이블(90일)을 날짜별 횟수로 줄여서 준다 (yahchoo.github.io 저장소 worker/src/stats.ts)
       // mode: solo(혼자)·match(같이) · game: 혼자는 basic/item, 같이는 1v1·1v1v1·2v2 (+item = 아이템전)
       id: 'yahchoo', name: '오늘도 야추', icon: '🎲', stats: true,
+      platforms: [['pogl', '포글']], // pogl.com에 올린 웹 빌드
       labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },
       filters: [
         { id: 'mode', all: '모든 방식', options: [['solo', '혼자 하기'], ['match', '같이 하기']],
@@ -383,6 +384,19 @@
             { label: '닉네임 바꿈 (유료)', n: h.sum(R, 'nickname', 'paid') },
             { label: '계정 삭제', n: h.sum(R, 'account_delete'), cls: 'bad' },
           ]) },
+        { title: '포인트 2배 (포글)', sub: '하루 1번 무료 · 2배 패스',
+          note: '포글에서는 광고 대신 하루 1번 무료로 2배를 받고, 패스를 사면 하루 5번까지 자동으로 받아요. 실제 판매액은 포글 스튜디오에서 보세요.',
+          render: (R, h) => {
+            const by = (ev, m) => R.reduce((a, c) => a + (c.ev === ev && c.mode === m ? c.n : 0), 0);
+            return h.bars([
+              { label: '무료 2배 받음', n: h.sum(R, 'double_free') },
+              { label: '패스 버튼 보임 (결과 화면)', n: by('pass_offer', 'result') },
+              { label: '패스 버튼 보임 (아바타)', n: h.sum(R, 'pass_offer') - by('pass_offer', 'result') },
+              { label: '패스 삼', n: h.sum(R, 'pass_buy', 'ok'), cls: 'good' },
+              { label: '사려다 취소·실패', n: h.sum(R, 'pass_buy', 'no'), cls: 'bad' },
+              { label: '패스로 2배 받음', n: h.sum(R, 'double_pass'), cls: 'good' },
+            ]);
+          } },
         { title: '화면별 머문 시간', sub: '다른 화면으로 가거나 앱을 내릴 때',
           render: (R, h) => {
             const label = { home: '처음', online: '같이 하기', lobby: '대기실', game_solo: '혼자 게임', game_match: '같이 게임', game: '게임', ranking: '랭킹', closet: '아바타', stats: '내 기록' };
