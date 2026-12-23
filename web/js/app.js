@@ -176,7 +176,7 @@
       <button class="btn sm" type="button" id="reload">새로고침</button></div></div>
       <div class="filters" id="filters">
         <select class="select" id="f-days" aria-label="기간">${[['7', '최근 7일'], ['14', '최근 14일'], ['30', '최근 30일'], ['90', '최근 90일']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
-        <select class="select" id="f-plat" aria-label="플랫폼"><option value="">전체 플랫폼</option><option value="ios">iOS</option><option value="android">안드로이드</option><option value="web">웹</option></select>
+        <select class="select" id="f-plat" aria-label="플랫폼"><option value="">전체 플랫폼</option>${[['ios', 'iOS'], ['android', '안드로이드'], ['web', '웹'], ...(a.platforms || [])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>
         <select class="select" id="f-ver" aria-label="버전"><option value="">모든 버전</option></select>
         ${(a.filters || []).map(f => `<select class="select" id="f-x-${f.id}" aria-label="${esc(f.all)}"><option value="">${esc(f.all)}</option>${f.options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`).join('')}
       </div>
