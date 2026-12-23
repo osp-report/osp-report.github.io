@@ -20,6 +20,7 @@
   window.REPORT_APPS = [
     {
       id: 'danggu', name: '오늘도 당구', icon: '🎱', stats: true,
+      platforms: [['pogl', '포글']], // pogl.com에 올린 웹 빌드
       labels: { start: '시작한 판', end: '끝낸 판', perOpen: '실행당 끝낸 판' },
       // 방식 거르기: 실행·광고 준비처럼 방식과 상관없는 기록은 항상 넣는다
       filters: [{ id: 'mode', all: '모든 방식', options: [['solo', '혼자하기'], ['duo', '같이하기'], ['online', '온라인']],
@@ -44,8 +45,14 @@
             { label: '불러오기 성공', n: h.sum(R, 'inter_load', 'ok') },
             { label: '불러오기 실패', n: h.sum(R, 'inter_load', 'fail'), cls: 'bad' },
           ], h.sum(R, 'inter_check')) },
-        { title: '안내선+', sub: '한 판에 몇 번 썼나 (앱만)', note: '3번을 다 써야 보상형 광고 버튼이 나와요.',
-          render: (R, h) => h.bars([0, 1, 2, 3, 4].map(k => ({ label: k === 4 ? '4번 (광고 충전)' : `${k}번`, n: h.sum(R, 'item_game', String(k)), cls: k >= 3 ? 'hi' : '' })), h.sum(R, 'item_game')) },
+        { title: '안내선+', sub: '한 판에 몇 번 썼나 (앱·포글)',
+          note: '앱은 3번을 다 쓰면 광고를 보고 1번 더(4번). 포글은 3번까지이고 광고 충전이 없어요. 끝낸 판을 사람마다 세요(같이하기는 2).',
+          render: (R, h) => {
+            const total = h.sum(R, 'item_game'), full = h.sum(R, 'item_game', '3') + h.sum(R, 'item_game', '4');
+            const row = (label, v) => `<tr><td>${label}</td><td style="text-align:right"><b>${v}</b></td></tr>`;
+            return h.bars([0, 1, 2, 3, 4].map(k => ({ label: k === 4 ? '4번 (광고 충전)' : `${k}번`, n: h.sum(R, 'item_game', String(k)), cls: k >= 3 ? 'hi' : '' })), total)
+              + `<div class="tw" style="margin-top:8px"><table>${row('3번을 다 쓴 판', total ? `${h.fmt(full)} / ${h.fmt(total)} (${h.pct(full, total)})` : '–')}${row('다 쓴 뒤 더 누름 (포글)', h.fmt(h.sum(R, 'item_more')))}</table></div>`;
+          } },
         { title: '보상형 광고', sub: '버튼부터 보상까지',
           render: (R, h) => h.bars([
             { label: '버튼 보임', n: h.sum(R, 'reward_offer') },
