@@ -286,6 +286,7 @@
         ['혼자 끝', (by, d) => by('game_end', d)],
         ['포기', (by, d) => by('solo_abandon', d)],
         ['출석', (by, d) => by('attend', d)],
+        ['패스 구매', (by, d) => by('pass_sale', d)],
       ],
       sections: [
         { title: '다시 오는 비율', sub: '처음 켠 날별',
@@ -385,17 +386,34 @@
             { label: '계정 삭제', n: h.sum(R, 'account_delete'), cls: 'bad' },
           ]) },
         { title: '포인트 2배 (포글)', sub: '하루 1번 무료 · 2배 패스',
-          note: '포글에서는 광고 대신 하루 1번 무료로 2배를 받고, 패스를 사면 하루 5번까지 자동으로 받아요. 실제 판매액은 포글 스튜디오에서 보세요.',
+          note: '포글에서는 광고 대신 하루 1번 무료로 2배를 받고, 패스를 사면 하루 5번까지 자동으로 받아요. 만든 사람의 테스트는 빼고 세요.',
           render: (R, h) => {
             const by = (ev, m) => R.reduce((a, c) => a + (c.ev === ev && c.mode === m ? c.n : 0), 0);
+            const real = (ev) => h.sum(R, ev) - by(ev, 'test');
             return h.bars([
-              { label: '무료 2배 받음', n: h.sum(R, 'double_free') },
+              { label: '무료 2배 받음', n: real('double_free') },
               { label: '패스 버튼 보임 (결과 화면)', n: by('pass_offer', 'result') },
-              { label: '패스 버튼 보임 (아바타)', n: h.sum(R, 'pass_offer') - by('pass_offer', 'result') },
-              { label: '패스 삼', n: h.sum(R, 'pass_buy', 'ok'), cls: 'good' },
+              { label: '패스 버튼 보임 (아바타)', n: by('pass_offer', 'closet') },
               { label: '사려다 취소·실패', n: h.sum(R, 'pass_buy', 'no'), cls: 'bad' },
-              { label: '패스로 2배 받음', n: h.sum(R, 'double_pass'), cls: 'good' },
+              { label: '패스 구매', n: h.sum(R, 'pass_sale'), cls: 'good' },
+              { label: '패스로 2배 받음', n: real('double_pass'), cls: 'good' },
             ]);
+          } },
+        { title: '2배 패스 구매자 (포글)', sub: '산 뒤에 얼마나 하나',
+          note: '구매는 계정마다 한 번만 세요. 산 뒤에 끝낸 판만 구매자의 판이고, 10점이 안 되는 판은 빠져요. 사람 수는 날마다 세어 더한 값이에요. 실제 판매액은 포글 스튜디오에서 보세요.',
+          render: (R, h) => {
+            const n = (ev, k, m) => R.reduce((a, c) => a + (c.ev === ev && c.k === k && (!m || c.mode === m) ? c.n : 0), 0);
+            const sales = h.sum(R, 'pass_sale');
+            if (!sales && !h.sum(R, 'pass_play')) return '<div class="empty">아직 기록이 없어요</div>';
+            const per = (k) => (n('pass_user', k) ? (n('pass_play', k) / n('pass_user', k)).toFixed(1) : '–');
+            const row = (label, f) => `<tr><td>${label}</td><td><b>${f('pass')}</b></td><td>${f('none')}</td></tr>`;
+            return `<div class="tw"><table><tr><th></th><th>구매자</th><th>안 산 사람</th></tr>${[
+              row('한 사람이 하루에 끝낸 판', per),
+              row('끝낸 판 (혼자)', (k) => h.fmt(n('pass_play', k, 'solo'))),
+              row('끝낸 판 (같이)', (k) => h.fmt(n('pass_play', k, 'match'))),
+              row('플레이한 사람 (날마다 더함)', (k) => h.fmt(n('pass_user', k))),
+            ].join('')}</table></div><p class="note" style="margin-top:10px">사기 전까지 끝낸 판 (구매 ${h.fmt(sales)}번)</p>`
+              + h.bars([['0', '0판'], ['1', '1판'], ['2-4', '2~4판'], ['5-19', '5~19판'], ['20+', '20판 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'pass_sale', k) })), sales);
           } },
         { title: '화면별 머문 시간', sub: '다른 화면으로 가거나 앱을 내릴 때',
           render: (R, h) => {
