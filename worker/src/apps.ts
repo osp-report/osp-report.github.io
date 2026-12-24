@@ -19,6 +19,7 @@ export const APPS: AppDef[] = [
   { id: '4s', binding: 'APP_4S', key: 'KEY_4S' },
   { id: 'yahchoo', binding: 'APP_YAHCHOO', key: 'KEY_YAHCHOO' },
   { id: 'handon', binding: 'APP_HANDON', key: 'KEY_HANDON' },
+  { id: 'choir', binding: 'APP_CHOIR', key: 'KEY_CHOIR' },
 ];
 
 export const findApp = (id: string): AppDef | undefined => APPS.find((a) => a.id === id);

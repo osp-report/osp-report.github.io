@@ -33,6 +33,7 @@
 | `KEY_4S` | 4S 챌린지 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_YAHCHOO` | 오늘도 야추 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_HANDON` | 하루 한돈 저장소의 `STATS_KEY`와 같은 값 |
+| `KEY_CHOIR` | 소음 합창단 저장소의 `STATS_KEY`와 같은 값 |
 
 ## 메일 보내기 준비 (Cloudflare)
 

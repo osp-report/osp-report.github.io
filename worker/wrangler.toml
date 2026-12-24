@@ -75,6 +75,11 @@ service = "yacht-dice-api"
 binding = "APP_HANDON"
 service = "handon-api"
 
+# 소음 합창단 (앱 저장소 worker/, Pogl판과 앱이 함께 씀). KEY_CHOIR = 소음 합창단 저장소의 STATS_KEY
+[[services]]
+binding = "APP_CHOIR"
+service = "choir-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"

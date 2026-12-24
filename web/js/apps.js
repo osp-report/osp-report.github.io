@@ -621,6 +621,44 @@
           ]) },
       ],
     },
+    {
+      // 소음 합창단: Pogl판과 앱이 같은 서버(choir-api)에 남긴다. 이벤트 목록은 그 저장소 worker/src/stats.js
+      id: 'choir', name: '소음 합창단', icon: '🏢', stats: true,
+      platforms: [['pogl', '포글']], // pogl.com에 올린 웹 빌드
+      labels: { start: '만들기 시작', end: '노래 공개', perOpen: '실행당 공개' },
+      filters: [{ id: 'mode', all: '모든 방식', options: [['solo', '혼자 만들기'], ['chain', '이어 붙이기']],
+        match: (c, v) => c.mode === v || !['game_start', 'game_end', 'publish_open'].includes(c.ev) }],
+      tiles: (R, h) => [[h.fmt(h.sum(R, 'song_open')), '노래 듣기'], [h.fmt(h.sum(R, 'resume')), '이어서 만들기'], [h.fmt(h.sum(R, 'client_error')), '오류']],
+      daily: [['노래 듣기', (by, d) => by('song_open', d)], ['신고', (by, d) => by('report', d)], ['오류', (by, d) => by('client_error', d)]],
+      sections: [
+        { title: '다시 오는 비율', sub: '처음 켠 날별', note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지예요.',
+          render: (R, h, data) => {
+            const rows = (data && data.retention) || [], p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
+            if (!rows.length) return '<p class="note">아직 기록이 없어요.</p>';
+            return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
+          } },
+        { title: '공개까지 가는 길', sub: '만들기 시작부터', note: '로그인 안내에서 멈추는 사람이 많은지 보기.',
+          render: (R, h) => h.bars([
+            { label: '만들기 시작', n: h.sum(R, 'game_start') },
+            { label: '공개 창 열기', n: h.sum(R, 'publish_open', 'form') },
+            { label: '로그인 안내에서 멈춤', n: h.sum(R, 'publish_open', 'guest'), cls: 'bad' },
+            { label: '공개 완료', n: h.sum(R, 'game_end'), cls: 'good' },
+            { label: '공개 실패', n: h.sum(R, 'publish_fail'), cls: 'bad' },
+          ], h.sum(R, 'game_start')) },
+        { title: '공개한 노래의 동 수', render: (R, h) => h.bars([1, 2, 3, 4].map(k => ({ label: k === 4 ? '4동 (완성)' : `${k}동`, n: h.sum(R, 'game_end', String(k)), cls: k === 4 ? 'good' : '' })), h.sum(R, 'game_end')) },
+        { title: '한 번에 놓은 이웃 수', sub: '화면을 벗어날 때까지',
+          render: (R, h) => h.bars([['1-4', '1~4명'], ['5-9', '5~9명'], ['10-19', '10~19명'], ['20-49', '20~49명'], ['50', '50명 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'session', k) })), h.sum(R, 'session')) },
+        { title: '인기 이웃', sub: '실행마다 한 번씩 셈', note: '그 이웃을 한 번이라도 놓은 실행 수예요.',
+          render: (R, h) => h.bars([['grandpa', '할아버지'], ['baby', '아기'], ['cat', '고양이'], ['washer', '세탁기'], ['hammer', '망치'], ['writer', '작가'], ['singer', '성악'], ['piano', '피아노'], ['trumpet', '트럼펫'], ['dog', '강아지'], ['vacuum', '청소기']]
+            .map(([k, label]) => ({ label, n: h.sum(R, 'neighbor', k) })).sort((a, b) => b.n - a.n), h.sum(R, 'open')) },
+        { title: '소리 길이', sub: '실행마다 한 번씩 셈', render: (R, h) => h.bars([['n', '보통'], ['l', '길게'], ['t', '더블']].map(([k, label]) => ({ label, n: h.sum(R, 'length', k) })), h.sum(R, 'open')) },
+        { title: '신고와 문제',
+          render: (R, h) => h.bars([
+            { label: '신고 접수', n: h.sum(R, 'report', 'ok') }, { label: '차단', n: h.sum(R, 'block') },
+            { label: '저장 안 됨', n: h.sum(R, 'st_save', 'none'), cls: 'bad' }, { label: '소리 불러오기 실패', n: h.sum(R, 'sound_fail'), cls: 'bad' }, { label: '화면 오류', n: h.sum(R, 'client_error'), cls: 'bad' },
+          ], 0) },
+      ],
+    },
     { id: 'bingo', name: '오늘도 빙고', icon: '🔢' },
     { id: 'golf', name: '오늘부터 골퍼', icon: '⛳' },
     { id: 'cube', name: '틈틈이 큐브', icon: '🧊' },
