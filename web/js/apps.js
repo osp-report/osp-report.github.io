@@ -645,6 +645,21 @@
             { label: '공개 완료', n: h.sum(R, 'game_end'), cls: 'good' },
             { label: '공개 실패', n: h.sum(R, 'publish_fail'), cls: 'bad' },
           ], h.sum(R, 'game_start')) },
+        { title: '로그인', sub: '성공과 실패', note: '로그인 버튼을 누른 결과예요. 창을 닫고 그만둔 것도 실패에 들어갈 수 있어요.',
+          render: (R, h) => {
+            const L = R.filter(c => c.ev === 'login' && c.mode !== 'dev'), WHY = { PLUGIN: '로그인 창 오류·취소', ERROR: '서버 연결 안 됨', LOGIN_REQUIRED: '서버에서 확인 실패', TERMS_REQUIRED: '약관 동의 필요', fail: '이유 모름' };
+            const who = [['google', '구글'], ['apple', '애플']].flatMap(([m, label]) => {
+              const mine = L.filter(c => c.mode === m), ok = h.sum(mine, 'login', 'ok');
+              return [{ label: `${label} 성공`, n: ok, cls: 'good' }, { label: `${label} 실패`, n: h.sum(mine, 'login') - ok, cls: 'bad' }];
+            });
+            const why = [...new Set(L.map(c => c.k).filter(k => k !== 'ok'))].map(k => ({ label: WHY[k] || k || '이유 모름', n: h.sum(L, 'login', k), cls: 'bad' })).sort((a, b) => b.n - a.n);
+            return h.bars(who, h.sum(L, 'login')) + (why.length ? `<p class="note" style="margin:12px 0 6px">실패한 까닭</p>${h.bars(why, 0)}` : '');
+          } },
+        { title: '내가 이어 붙인 노래', sub: '옆 동 노래 화면의 탭', note: '탭을 누른 횟수예요. 처음에는 「모두 보기」가 열려 있어요.',
+          render: (R, h) => h.bars([
+            { label: '내가 이어 붙인 노래 보기', n: h.sum(R, 'list_tab', 'joined') },
+            { label: '모두 보기로 돌아가기', n: h.sum(R, 'list_tab', 'feed') },
+          ], 0) },
         { title: '공개한 노래의 동 수', render: (R, h) => h.bars([1, 2, 3, 4].map(k => ({ label: k === 4 ? '4동 (완성)' : `${k}동`, n: h.sum(R, 'game_end', String(k)), cls: k === 4 ? 'good' : '' })), h.sum(R, 'game_end')) },
         { title: '한 번에 놓은 이웃 수', sub: '화면을 벗어날 때까지',
           render: (R, h) => h.bars([['1-4', '1~4명'], ['5-9', '5~9명'], ['10-19', '10~19명'], ['20-49', '20~49명'], ['50', '50명 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'session', k) })), h.sum(R, 'session')) },
