@@ -11,6 +11,7 @@
 (function () {
   const DANGGU_GAME = { '4': '4구', '3': '3구', '8': '포켓볼' };
   const DANGGU_MODE = { solo: '혼자', duo: '같이', online: '온라인' };
+  const HAEDAM_SPOT = ['마을 앞바다', '갯바위 섬', '안개 만', '먼바다', '산호 바다', '난파선 해역'];
   // 4S 챌린지: 방식(mode)별로 세기
   const FOUR_S = {
     R: [],
@@ -672,6 +673,79 @@
             { label: '신고 접수', n: h.sum(R, 'report', 'ok') }, { label: '차단', n: h.sum(R, 'block') },
             { label: '저장 안 됨', n: h.sum(R, 'st_save', 'none'), cls: 'bad' }, { label: '소리 불러오기 실패', n: h.sum(R, 'sound_fail'), cls: 'bad' }, { label: '화면 오류', n: h.sum(R, 'client_error'), cls: 'bad' },
           ], 0) },
+      ],
+    },
+    {
+      // 해담호 (haedamho/server 비공개 저장소 worker/, haedam-api). 이벤트 목록은 그 저장소 worker/src/events.ts
+      // game = 낚시터 번호(1~6)
+      id: 'haedam', name: '해담호', icon: '🎣', stats: true,
+      platforms: [['pc', 'PC 시험']], // Unity 편집기에서 메뉴로 켰을 때만 온다
+      labels: { start: '출항', end: '무사 귀환', perOpen: '실행당 귀환' },
+      filters: [{ id: 'spot', all: '모든 낚시터', options: HAEDAM_SPOT.map((n, i) => [String(i + 1), `${i + 1}. ${n}`]),
+        match: (c, v) => c.game === v || !c.game }],
+      tiles: (R, h) => {
+        const s = h.sum(R, 'game_start');
+        return [[s ? h.pct(h.sum(R, 'sink'), s) : '–', '침몰'], [h.fmt(h.sum(R, 'catch')), '잡은 물고기'], [h.fmt(h.sum(R, 'forge')), '강화'], [h.fmt(h.sum(R, 'client_error')), '오류']];
+      },
+      daily: [['침몰', (by, d) => by('sink', d)], ['잡음', (by, d) => by('catch', d)], ['강화', (by, d) => by('forge', d)], ['오류', (by, d) => by('client_error', d)]],
+      sections: [
+        { title: '다시 오는 비율', sub: '처음 켠 날별', note: '그날 처음 기록된 기기가 1일·7일·30일 뒤에 다시 켰는지예요.',
+          render: (R, h, data) => {
+            const rows = (data && data.retention) || [], p = (a, n) => n ? `${Math.round(a / n * 100)}%` : '–';
+            if (!rows.length) return '<p class="note">아직 기록이 없어요.</p>';
+            return `<div class="tw"><table><tr><th>처음 켠 날</th><th>기기</th><th>1일 뒤</th><th>7일 뒤</th><th>30일 뒤</th></tr>${rows.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${h.fmt(r.n)}</td><td>${p(r.d1, r.n)}</td><td>${p(r.d7, r.n)}</td><td>${p(r.d30, r.n)}</td></tr>`).join('')}</table></div>`;
+          } },
+        { title: '튜토리얼', sub: '어디까지 갔나', note: '숫자가 크게 줄어드는 곳이 그만두는 곳이에요. 건너뛴 사람은 아래에 따로 있어요.',
+          render: (R, h) => {
+            const at = k => h.sum(R, 'tut', String(k)), skip = h.sum(R, 'tut_skip');
+            return h.bars([
+              ...[[0, '처음 화면'], [1, '첫 출항'], [2, '돌아와서 팔기'], [3, '수족관에 넣기'], [5, '낚싯대 강화'], [8, '배 강화'], [9, '마지막 인사']].map(([k, label]) => ({ label, n: at(k) })),
+              { label: '끝까지 함', n: Math.max(0, at(100) - skip), cls: 'good' },
+              { label: '건너뜀', n: skip, cls: 'bad' },
+            ], at(0));
+          } },
+        { title: '낚시터별 출항', sub: '귀환과 침몰', note: '침몰이 너무 많은 낚시터는 어렵고, 거의 없으면 쉬운 곳이에요.',
+          render: (R, h) => {
+            const n = (ev, g) => R.reduce((a, c) => a + (c.ev === ev && c.game === g ? c.n : 0), 0);
+            const rows = HAEDAM_SPOT.map((name, i) => { const g = String(i + 1), s = n('game_start', g), k = n('sink', g); return s || k ? `<tr><td>${g}. ${name}</td><td>${h.fmt(s)}</td><td>${h.fmt(n('game_end', g))}</td><td>${h.fmt(k)}</td><td>${s ? h.pct(k, s) : '–'}</td></tr>` : ''; }).join('');
+            return rows ? `<div class="tw"><table><tr><th>낚시터</th><th>출항</th><th>귀환</th><th>침몰</th><th>침몰률</th></tr>${rows}</table></div>` : '<div class="empty">아직 기록이 없어요</div>';
+          } },
+        { title: '한 번 출항해서 걸린 시간', render: (R, h) => h.bars([['lt1', '1분 미만'], ['1-3', '1~3분'], ['3-5', '3~5분'], ['5-10', '5~10분'], ['10+', '10분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'trip_time', k) })), h.sum(R, 'trip_time')) },
+        { title: '무사히 가져온 마리 수', sub: '귀환 한 번에', render: (R, h) => h.bars([['0', '빈손', 'bad'], ['1-2', '1~2마리'], ['3-5', '3~5마리'], ['6-10', '6~10마리'], ['11+', '11마리 이상', 'good']].map(([k, label, cls]) => ({ label, n: h.sum(R, 'game_end', k), cls })), h.sum(R, 'game_end')) },
+        { title: '잡은 등급', sub: '낚시터를 골라 볼 수 있어요', render: (R, h) => h.bars([['g0', '쓰레기'], ...[1, 2, 3, 4, 5, 6, 7, 8].map(k => [`g${k}`, `${k}등급`])].map(([k, label]) => ({ label, n: h.sum(R, 'catch', k), cls: k > 'g4' ? 'hi' : '' })).filter((x, i) => i < 5 || x.n), h.sum(R, 'catch')) },
+        { title: '놓친 까닭', sub: '잡은 것과 견주어',
+          render: (R, h) => h.bars([
+            { label: '잡음', n: h.sum(R, 'catch'), cls: 'good' },
+            ...[['early', '너무 일찍 당김'], ['late', '늦게 당김'], ['zone', '초록 칸을 벗어남'], ['slack', '줄이 느슨함'], ['snap', '줄이 끊어짐']].map(([k, label]) => ({ label, n: h.sum(R, 'miss', k), cls: 'bad' })),
+          ], h.sum(R, 'catch') + h.sum(R, 'miss')) },
+        { title: '레벨에 닿은 수', sub: '성장이 어디서 느려지나', note: '5레벨마다 새 낚시터가 열려요.',
+          render: (R, h) => h.bars([2, 3, 4, 5, 7, 10, 15, 20, 25, 30].map(k => ({ label: `${k}레벨`, n: h.sum(R, 'level', String(k)), cls: k % 5 === 0 ? 'hi' : '' })), h.sum(R, 'level', '2')) },
+        { title: '지금 레벨', sub: '하루 한 번', render: (R, h) => h.bars([['1-4', '1~4'], ['5-9', '5~9'], ['10-14', '10~14'], ['15-19', '15~19'], ['20-24', '20~24'], ['25+', '25~30']].map(([k, label]) => ({ label: `${label}레벨`, n: h.sum(R, 'st_lv', k) })), h.sum(R, 'st_lv')) },
+        { title: '강화 결과', note: '튜토리얼 강화는 빠져 있어요.',
+          render: (R, h) => [['rod', '낚싯대'], ['boat', '배']].map(([m, name]) => { const M = R.filter(c => c.ev === 'forge' && c.mode === m);
+            return h.bars([['great', '대성공', 'good'], ['good', '성공', 'good'], ['fail', '실패', 'bad'], ['drop', '레벨 하락', 'bad']].map(([k, label, cls]) => ({ label: `${name} ${label}`, n: h.sum(M, 'forge', k), cls })), h.sum(M, 'forge')); }).join('') },
+        { title: '골드가 모자란 곳', sub: '눌렀는데 못 함', note: '한곳에 몰리면 그곳 값이 비싸다는 뜻이에요. 강화 단추는 골드가 모자라면 처음부터 흐리게 보여요.',
+          render: (R, h) => h.bars([['shop', '상점 (찌)'], ['smith', '대장간 (낚싯대)'], ['pier', '선착장 (배)'], ['aqua', '수족관 넓히기']].map(([k, label]) => ({ label, n: h.sum(R, 'no_gold', k) })), h.sum(R, 'no_gold')) },
+        { title: '찌', sub: '산 개수 · 달고 나간 찌',
+          render: (R, h) => { const N = ['기본 찌', '새우 찌', '오징어 찌', '황금 찌']; return h.bars([
+            ...[1, 2, 3].map(k => ({ label: `${N[k]} 산 개수`, n: h.sum(R, 'bait_buy', String(k)), cls: 'hi' })),
+            ...[0, 1, 2, 3].map(k => ({ label: `${N[k]} 달고 출항`, n: h.sum(R, 'game_start', String(k)) })),
+          ]); } },
+        { title: '마을에서 한 일',
+          render: (R, h) => { const m = v => R.filter(c => c.mode === v); return h.bars([
+            { label: '한 마리씩 판 물고기', n: h.sum(m('one'), 'sell') },
+            { label: '한꺼번에 판 물고기', n: h.sum(m('all'), 'sell') },
+            { label: '수족관에 넣음', n: h.sum(R, 'tank_put') },
+            { label: '수족관 넓힘', n: h.sum(R, 'tank_grow') },
+            { label: '도감 새 등록', n: h.sum(R, 'dex_new'), cls: 'good' },
+            { label: '배 수리', n: h.sum(R, 'repair') },
+            { label: '의뢰 보상 받음', n: h.sum(R, 'quest', 'one'), cls: 'good' },
+            { label: '의뢰 셋 다 끝냄', n: h.sum(R, 'quest', 'bonus'), cls: 'good' },
+            { label: '의뢰 바꿈', n: h.sum(R, 'quest_swap') },
+          ]); } },
+        { title: '한 번 켜서 쓴 시간', render: (R, h) => h.bars([['lt1', '1분 미만'], ['1-3', '1~3분'], ['3-10', '3~10분'], ['10-30', '10~30분'], ['30+', '30분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'session', k) })), h.sum(R, 'session')) },
+        { title: '화면 빠르기', sub: '초당 장수 · 하루 한 번', note: '30장 미만이 많으면 그래픽을 더 가볍게 해야 해요.',
+          render: (R, h) => h.bars([['55+', '55장 이상', 'good'], ['45-54', '45~54장'], ['30-44', '30~44장'], ['lt30', '30장 미만', 'bad']].map(([k, label, cls]) => ({ label, n: h.sum(R, 'st_fps', k), cls })).concat([{ label: '가벼운 화질로 봄', n: h.sum(R.filter(c => c.mode === 'low'), 'st_fps') }]), h.sum(R, 'st_fps')) },
       ],
     },
     { id: 'bingo', name: '오늘도 빙고', icon: '🔢' },

@@ -80,6 +80,11 @@ service = "handon-api"
 binding = "APP_CHOIR"
 service = "choir-api"
 
+# 해담호 (haedamho/server 비공개 저장소 worker/). KEY_HAEDAM = 그 저장소의 STATS_KEY
+[[services]]
+binding = "APP_HAEDAM"
+service = "haedam-api"
+
 [vars]
 ALLOWED_ORIGINS = "https://report.ohsangplay.com,http://localhost,http://127.0.0.1"
 PUBLIC_API = "https://api.ohsangplay.com/report"

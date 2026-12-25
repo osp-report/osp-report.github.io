@@ -34,6 +34,7 @@
 | `KEY_YAHCHOO` | 오늘도 야추 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_HANDON` | 하루 한돈 저장소의 `STATS_KEY`와 같은 값 |
 | `KEY_NOISEPART` | 소음 합창단 저장소의 `STATS_KEY`와 같은 값 |
+| `KEY_HAEDAM` | 해담호 서버 저장소(haedamho/server)의 `STATS_KEY`와 같은 값 |
 
 ## 메일 보내기 준비 (Cloudflare)
 
