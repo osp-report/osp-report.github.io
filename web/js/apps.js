@@ -647,7 +647,7 @@
           ], h.sum(R, 'game_start')) },
         { title: '로그인', sub: '성공과 실패', note: '로그인 버튼을 누른 결과예요. 창을 닫고 그만둔 것도 실패에 들어갈 수 있어요.',
           render: (R, h) => {
-            const L = R.filter(c => c.ev === 'login' && c.mode !== 'dev'), WHY = { PLUGIN: '로그인 창 오류·취소', ERROR: '서버 연결 안 됨', LOGIN_REQUIRED: '서버에서 확인 실패', TERMS_REQUIRED: '약관 동의 필요', fail: '이유 모름' };
+            const L = R.filter(c => c.ev === 'login' && c.mode !== 'dev'), WHY = { USER_CANCELLED: '로그인 창이 닫힘', PLUGIN: '로그인 창 오류', ERROR: '서버 연결 안 됨', LOGIN_REQUIRED: '서버에서 확인 실패', TERMS_REQUIRED: '약관 동의 필요', fail: '이유 모름' };
             const who = [['google', '구글'], ['apple', '애플']].flatMap(([m, label]) => {
               const mine = L.filter(c => c.mode === m), ok = h.sum(mine, 'login', 'ok');
               return [{ label: `${label} 성공`, n: ok, cls: 'good' }, { label: `${label} 실패`, n: h.sum(mine, 'login') - ok, cls: 'bad' }];
