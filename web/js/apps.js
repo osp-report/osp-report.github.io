@@ -743,6 +743,12 @@
             { label: '의뢰 셋 다 끝냄', n: h.sum(R, 'quest', 'bonus'), cls: 'good' },
             { label: '의뢰 바꿈', n: h.sum(R, 'quest_swap') },
           ]); } },
+        { title: '보상 광고', sub: '어디서 끝까지 봤나', note: '광고 없음은 눌렀는데 보여 줄 광고가 없던 횟수예요.',
+          render: (R, h) => h.bars([
+            ...[['repair', '배 30% 수리'], ['bait', '무료 오징어 찌'], ['quest', '의뢰 바꾸기'], ['keep', '침몰 뒤 물고기 지키기']].map(([m, label]) => ({ label, n: h.sum(R.filter(c => c.mode === m), 'ad', 'done'), cls: 'good' })),
+            { label: '중간에 닫음', n: h.sum(R, 'ad', 'skip') },
+            { label: '광고 없음', n: h.sum(R, 'ad', 'none'), cls: 'bad' },
+          ], h.sum(R, 'ad')) },
         { title: '한 번 켜서 쓴 시간', render: (R, h) => h.bars([['lt1', '1분 미만'], ['1-3', '1~3분'], ['3-10', '3~10분'], ['10-30', '10~30분'], ['30+', '30분 이상']].map(([k, label]) => ({ label, n: h.sum(R, 'session', k) })), h.sum(R, 'session')) },
         { title: '화면 빠르기', sub: '초당 장수 · 하루 한 번', note: '30장 미만이 많으면 그래픽을 더 가볍게 해야 해요.',
           render: (R, h) => h.bars([['55+', '55장 이상', 'good'], ['45-54', '45~54장'], ['30-44', '30~44장'], ['lt30', '30장 미만', 'bad']].map(([k, label, cls]) => ({ label, n: h.sum(R, 'st_fps', k), cls })).concat([{ label: '가벼운 화질로 봄', n: h.sum(R.filter(c => c.mode === 'low'), 'st_fps') }]), h.sum(R, 'st_fps')) },
