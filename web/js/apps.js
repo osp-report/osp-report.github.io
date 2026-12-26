@@ -743,6 +743,16 @@
             { label: '의뢰 셋 다 끝냄', n: h.sum(R, 'quest', 'bonus'), cls: 'good' },
             { label: '의뢰 바꿈', n: h.sum(R, 'quest_swap') },
           ]); } },
+        { title: '로그인과 기록 보관', note: '기록이 엇갈림은 두 휴대폰에서 따로 해서 고르게 한 횟수예요.',
+          render: (R, h) => { const m = v => R.filter(c => c.mode === v); return h.bars([
+            { label: '구글 로그인', n: h.sum(m('google'), 'login', 'new') + h.sum(m('google'), 'login', 'back'), cls: 'good' },
+            { label: '애플 로그인', n: h.sum(m('apple'), 'login', 'new') + h.sum(m('apple'), 'login', 'back'), cls: 'good' },
+            { label: '그중 처음 온 계정', n: h.sum(R, 'login', 'new') },
+            { label: '로그인 실패', n: h.sum(R, 'login', 'fail'), cls: 'bad' },
+            { label: '보관된 기록을 받아 옴', n: h.sum(R, 'cloud', 'pull') },
+            { label: '기록이 엇갈림', n: h.sum(R, 'cloud', 'clash') },
+            { label: '계정 지움', n: h.sum(R, 'account_del') },
+          ]); } },
         { title: '보상 광고', sub: '어디서 끝까지 봤나', note: '광고 없음은 눌렀는데 보여 줄 광고가 없던 횟수예요.',
           render: (R, h) => h.bars([
             ...[['repair', '배 30% 수리'], ['bait', '무료 오징어 찌'], ['quest', '의뢰 바꾸기'], ['keep', '침몰 뒤 물고기 지키기']].map(([m, label]) => ({ label, n: h.sum(R.filter(c => c.mode === m), 'ad', 'done'), cls: 'good' })),
